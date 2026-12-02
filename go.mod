@@ -2,6 +2,8 @@ module github.com/webitel/im-gateway-service
 
 go 1.25.8
 
+// indirect github.com/webitel/protos v1.0.1-0.20261202203102-38738b23d4f9
+
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.11-20260415201107-50325440f8f2.1
 	buf.build/go/protovalidate v1.2.0

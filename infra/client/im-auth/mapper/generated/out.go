@@ -16,6 +16,7 @@ func (c *OutMapperImpl) ToRegisterDeviceRequest(source *dto.RegisterDeviceReques
 	if source != nil {
 		var authRegisterDeviceRequest v1.RegisterDeviceRequest
 		authRegisterDeviceRequest.Push = mapper.ToPbPUSHSubscription((*source).Push)
+		authRegisterDeviceRequest.Voip = mapper.ToPbPUSHSubscription((*source).Voip)
 		pAuthRegisterDeviceRequest = &authRegisterDeviceRequest
 	}
 	return pAuthRegisterDeviceRequest
@@ -44,6 +45,7 @@ func (c *OutMapperImpl) ToUnregisterDeviceRequest(source *dto.UnregisterDeviceRe
 	if source != nil {
 		var authUnregisterDeviceRequest v1.UnregisterDeviceRequest
 		authUnregisterDeviceRequest.Push = mapper.ToPbPUSHSubscription((*source).Push)
+		authUnregisterDeviceRequest.Voip = mapper.ToPbPUSHSubscription((*source).Voip)
 		pAuthUnregisterDeviceRequest = &authUnregisterDeviceRequest
 	}
 	return pAuthUnregisterDeviceRequest

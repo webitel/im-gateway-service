@@ -43,6 +43,7 @@ func (c *AccountToPbMapperImpl) ToAuthContact(source *dto.AuthContact) (*v1.Auth
 		apiAuthContact.MiddleName = (*source).MiddleName
 		apiAuthContact.FamilyName = (*source).FamilyName
 		apiAuthContact.Username = (*source).Username
+		apiAuthContact.ChatName = (*source).ChatName
 		apiAuthContact.Birthdate = (*source).Birthdate
 		apiAuthContact.Zoneinfo = (*source).Zoneinfo
 		apiAuthContact.Profile = (*source).Profile
@@ -84,6 +85,7 @@ func (c *AccountToPbMapperImpl) ToAuthorization(source *dto.Authorization) (*v1.
 		}
 		apiAuthorization.Token = pApiAccessToken
 		apiAuthorization.Current = (*source).Current
+		apiAuthorization.Voip = c.ToVoipAccount((*source).Voip)
 		pApiAuthorization = &apiAuthorization
 	}
 	return pApiAuthorization, nil
@@ -97,6 +99,23 @@ func (c *AccountToPbMapperImpl) ToDevice(source *dto.Device) *v1.Device {
 		pApiDevice = &apiDevice
 	}
 	return pApiDevice
+}
+func (c *AccountToPbMapperImpl) ToIceServer(source *dto.IceServer) *v1.IceServer {
+	var pApiIceServer *v1.IceServer
+	if source != nil {
+		var apiIceServer v1.IceServer
+		if (*source).Urls != nil {
+			apiIceServer.Urls = make([]string, len((*source).Urls))
+			for i := 0; i < len((*source).Urls); i++ {
+				apiIceServer.Urls[i] = (*source).Urls[i]
+			}
+		}
+		apiIceServer.Username = (*source).Username
+		apiIceServer.Credential = (*source).Credential
+		apiIceServer.ExpiresAt = (*source).ExpiresAt
+		pApiIceServer = &apiIceServer
+	}
+	return pApiIceServer
 }
 func (c *AccountToPbMapperImpl) ToRegisterDeviceResponse(source *dto.RegisterDeviceResponse) *v1.RegisterDeviceResponse {
 	var pApiRegisterDeviceResponse *v1.RegisterDeviceResponse
@@ -133,4 +152,55 @@ func (c *AccountToPbMapperImpl) ToUserAgent(source *dto.UserAgent) *v1.UserAgent
 		pApiUserAgent = &apiUserAgent
 	}
 	return pApiUserAgent
+}
+func (c *AccountToPbMapperImpl) ToVoipAccount(source *dto.VoipAccount) *v1.VoipAccount {
+	var pApiVoipAccount *v1.VoipAccount
+	if source != nil {
+		var apiVoipAccount v1.VoipAccount
+		if (*source).Proxy != nil {
+			apiVoipAccount.Proxy = make([]string, len((*source).Proxy))
+			for i := 0; i < len((*source).Proxy); i++ {
+				apiVoipAccount.Proxy[i] = (*source).Proxy[i]
+			}
+		}
+		apiVoipAccount.Realm = (*source).Realm
+		apiVoipAccount.UserId = (*source).UserId
+		apiVoipAccount.AuthId = (*source).AuthId
+		apiVoipAccount.Secret = (*source).Secret
+		apiVoipAccount.Video = (*source).Video
+		apiVoipAccount.WsUri = (*source).WsUri
+		if (*source).IceServers != nil {
+			apiVoipAccount.IceServers = make([]*v1.IceServer, len((*source).IceServers))
+			for j := 0; j < len((*source).IceServers); j++ {
+				apiVoipAccount.IceServers[j] = c.ToIceServer((*source).IceServers[j])
+			}
+		}
+		apiVoipAccount.DisplayName = (*source).DisplayName
+		apiVoipAccount.Registrar = (*source).Registrar
+		apiVoipAccount.Expires = (*source).Expires
+		apiVoipAccount.Media = c.ToVoipMedia((*source).Media)
+		pApiVoipAccount = &apiVoipAccount
+	}
+	return pApiVoipAccount
+}
+func (c *AccountToPbMapperImpl) ToVoipMedia(source *dto.VoipMedia) *v1.VoipMedia {
+	var pApiVoipMedia *v1.VoipMedia
+	if source != nil {
+		var apiVoipMedia v1.VoipMedia
+		apiVoipMedia.Srtp = mapper.Int32ToSRTPMode((*source).Srtp)
+		if (*source).Keying != nil {
+			apiVoipMedia.Keying = make([]v1.SRTPKeying, len((*source).Keying))
+			for i := 0; i < len((*source).Keying); i++ {
+				apiVoipMedia.Keying[i] = mapper.Int32ToSRTPKeying((*source).Keying[i])
+			}
+		}
+		if (*source).Codecs != nil {
+			apiVoipMedia.Codecs = make([]string, len((*source).Codecs))
+			for j := 0; j < len((*source).Codecs); j++ {
+				apiVoipMedia.Codecs[j] = (*source).Codecs[j]
+			}
+		}
+		pApiVoipMedia = &apiVoipMedia
+	}
+	return pApiVoipMedia
 }

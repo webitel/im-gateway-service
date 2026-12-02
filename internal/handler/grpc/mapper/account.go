@@ -12,10 +12,11 @@ import (
 // goverter:matchIgnoreCase
 // goverter:output:file ./generated/account_to_pb.go
 // goverter:extend AnyToPbStruct
+// goverter:extend Int32ToSRTPMode Int32ToSRTPKeying
 type AccountToPbMapper interface {
 	// goverter:ignore state sizeCache unknownFields
 	ToUserAgent(in *dto.UserAgent) *impb.UserAgent
-	// goverter:ignore state sizeCache unknownFields Push
+	// goverter:ignore state sizeCache unknownFields Push Voip
 	ToDevice(in *dto.Device) *impb.Device
 	// goverter:ignore state sizeCache unknownFields
 	ToAuthContact(in *dto.AuthContact) (*impb.AuthContact, error)
@@ -23,6 +24,12 @@ type AccountToPbMapper interface {
 	ToAccessToken(in *dto.AccessToken) (*impb.AccessToken, error)
 	// goverter:ignore state sizeCache unknownFields
 	ToAuthorization(in *dto.Authorization) (*impb.Authorization, error)
+	// goverter:ignore state sizeCache unknownFields
+	ToVoipAccount(in *dto.VoipAccount) *impb.VoipAccount
+	// goverter:ignore state sizeCache unknownFields
+	ToIceServer(in *dto.IceServer) *impb.IceServer
+	// goverter:ignore state sizeCache unknownFields
+	ToVoipMedia(in *dto.VoipMedia) *impb.VoipMedia
 	// goverter:ignore state sizeCache unknownFields
 	ToRegisterDeviceResponse(in *dto.RegisterDeviceResponse) *impb.RegisterDeviceResponse
 	// goverter:ignore state sizeCache unknownFields
@@ -154,4 +161,14 @@ func AnyToPbStruct(in map[string]any) (*structpb.Struct, error) {
 	}
 
 	return structpb.NewStruct(in)
+}
+
+// Int32ToSRTPMode converts the DTO (int32) value to the SRTPMode enum.
+func Int32ToSRTPMode(in int32) impb.SRTPMode {
+	return impb.SRTPMode(in)
+}
+
+// Int32ToSRTPKeying converts the DTO (int32) value to the SRTPKeying enum.
+func Int32ToSRTPKeying(in int32) impb.SRTPKeying {
+	return impb.SRTPKeying(in)
 }

@@ -12,6 +12,7 @@ import (
 // goverter:matchIgnoreCase
 // goverter:output:file ./generated/in.go
 // goverter:extend ParsePbStructToMap
+// goverter:extend SRTPModeToInt32 SRTPKeyingToInt32
 type InMapper interface {
 	// goverter:useZeroValueOnPointerInconsistency
 	ToAuthorization(*authv1.Authorization) (*dto.Authorization, error)
@@ -147,4 +148,14 @@ func ParsePbStructToMap(in *structpb.Struct) map[string]any {
 	}
 
 	return in.AsMap()
+}
+
+// SRTPModeToInt32 converts the SRTPMode enum to its DTO (int32) value.
+func SRTPModeToInt32(in authv1.SRTPMode) int32 {
+	return int32(in)
+}
+
+// SRTPKeyingToInt32 converts the SRTPKeying enum to its DTO (int32) value.
+func SRTPKeyingToInt32(in authv1.SRTPKeying) int32 {
+	return int32(in)
 }

@@ -85,6 +85,7 @@ func (c *InMapperImpl) ToAuthorization(source *v1.Authorization) (*dto.Authoriza
 		}
 		dtoAuthorization.Token = pDtoAccessToken
 		dtoAuthorization.Current = (*source).Current
+		dtoAuthorization.Voip = c.pAuthVoipAccountToPDtoVoipAccount((*source).Voip)
 		if (*source).Permissions != nil {
 			dtoAuthorization.Permissions = make([]string, len((*source).Permissions))
 			for i := 0; i < len((*source).Permissions); i++ {
@@ -123,4 +124,72 @@ func (c *InMapperImpl) ToUserAgent(source *v1.UserAgent) *dto.UserAgent {
 		pDtoUserAgent = &dtoUserAgent
 	}
 	return pDtoUserAgent
+}
+func (c *InMapperImpl) pAuthIceServerToPDtoIceServer(source *v1.IceServer) *dto.IceServer {
+	var pDtoIceServer *dto.IceServer
+	if source != nil {
+		var dtoIceServer dto.IceServer
+		if (*source).Urls != nil {
+			dtoIceServer.Urls = make([]string, len((*source).Urls))
+			for i := 0; i < len((*source).Urls); i++ {
+				dtoIceServer.Urls[i] = (*source).Urls[i]
+			}
+		}
+		dtoIceServer.Username = (*source).Username
+		dtoIceServer.Credential = (*source).Credential
+		dtoIceServer.ExpiresAt = (*source).ExpiresAt
+		pDtoIceServer = &dtoIceServer
+	}
+	return pDtoIceServer
+}
+func (c *InMapperImpl) pAuthVoipAccountToPDtoVoipAccount(source *v1.VoipAccount) *dto.VoipAccount {
+	var pDtoVoipAccount *dto.VoipAccount
+	if source != nil {
+		var dtoVoipAccount dto.VoipAccount
+		if (*source).Proxy != nil {
+			dtoVoipAccount.Proxy = make([]string, len((*source).Proxy))
+			for i := 0; i < len((*source).Proxy); i++ {
+				dtoVoipAccount.Proxy[i] = (*source).Proxy[i]
+			}
+		}
+		dtoVoipAccount.Realm = (*source).Realm
+		dtoVoipAccount.UserId = (*source).UserId
+		dtoVoipAccount.AuthId = (*source).AuthId
+		dtoVoipAccount.Secret = (*source).Secret
+		dtoVoipAccount.Video = (*source).Video
+		dtoVoipAccount.WsUri = (*source).WsUri
+		if (*source).IceServers != nil {
+			dtoVoipAccount.IceServers = make([]*dto.IceServer, len((*source).IceServers))
+			for j := 0; j < len((*source).IceServers); j++ {
+				dtoVoipAccount.IceServers[j] = c.pAuthIceServerToPDtoIceServer((*source).IceServers[j])
+			}
+		}
+		dtoVoipAccount.DisplayName = (*source).DisplayName
+		dtoVoipAccount.Registrar = (*source).Registrar
+		dtoVoipAccount.Expires = (*source).Expires
+		dtoVoipAccount.Media = c.pAuthVoipMediaToPDtoVoipMedia((*source).Media)
+		pDtoVoipAccount = &dtoVoipAccount
+	}
+	return pDtoVoipAccount
+}
+func (c *InMapperImpl) pAuthVoipMediaToPDtoVoipMedia(source *v1.VoipMedia) *dto.VoipMedia {
+	var pDtoVoipMedia *dto.VoipMedia
+	if source != nil {
+		var dtoVoipMedia dto.VoipMedia
+		dtoVoipMedia.Srtp = mapper.SRTPModeToInt32((*source).Srtp)
+		if (*source).Keying != nil {
+			dtoVoipMedia.Keying = make([]int32, len((*source).Keying))
+			for i := 0; i < len((*source).Keying); i++ {
+				dtoVoipMedia.Keying[i] = mapper.SRTPKeyingToInt32((*source).Keying[i])
+			}
+		}
+		if (*source).Codecs != nil {
+			dtoVoipMedia.Codecs = make([]string, len((*source).Codecs))
+			for j := 0; j < len((*source).Codecs); j++ {
+				dtoVoipMedia.Codecs[j] = (*source).Codecs[j]
+			}
+		}
+		pDtoVoipMedia = &dtoVoipMedia
+	}
+	return pDtoVoipMedia
 }

@@ -63,6 +63,8 @@ type Authorization struct {
 	Contact *AuthContact
 	Token   *AccessToken
 	Current bool
+	// Voip is the VoIP / SIP account of this session (device) ; OPTIONAL.
+	Voip *VoipAccount
 
 	Permissions []string
 }
@@ -130,8 +132,10 @@ type AccessToken struct {
 // RegisterDeviceRequest represents the subscription request for PUSH notifications.
 // It mirrors the structure of the gRPC RegisterDeviceRequest.
 type RegisterDeviceRequest struct {
-	// Push defines the PUSH notification subscription details.
+	// Push defines the PUSH notification subscription details ; OPTIONAL.
 	Push *PUSHSubscription
+	// Voip defines the VoIP PUSH (incoming calls) subscription details ; OPTIONAL.
+	Voip *PUSHSubscription
 }
 
 // RegisterDeviceResponse is the result of a successful device registration.
@@ -142,6 +146,8 @@ type RegisterDeviceResponse struct{}
 type UnregisterDeviceRequest struct {
 	// Push defines the PUSH notification subscription to be removed.
 	Push *PUSHSubscription
+	// Voip defines the VoIP PUSH (incoming calls) subscription to be removed.
+	Voip *PUSHSubscription
 }
 
 // UnregisterDeviceResponse is the result of a successful device unregistration.
@@ -156,4 +162,40 @@ type PUSHSubscription struct {
 	Token string
 	// Parameters contains additional metadata required by the specific push provider.
 	Parameters map[string]any
+}
+
+// VoipAccount is the VoIP / SIP account of the session (device).
+// It mirrors the VoipAccount message of the voip.proto.
+//
+//nolint:revive // field names mirror the im-auth proto messages for goverter auto-mapping.
+type VoipAccount struct {
+	Proxy       []string
+	Realm       string
+	UserId      string
+	AuthId      string
+	Secret      string
+	Video       bool
+	WsUri       string
+	IceServers  []*IceServer
+	DisplayName string
+	Registrar   string
+	Expires     int32
+	Media       *VoipMedia
+}
+
+// IceServer is the STUN / TURN server (RTCIceServer) description.
+type IceServer struct {
+	Urls       []string
+	Username   string
+	Credential string
+	ExpiresAt  int64
+}
+
+// VoipMedia holds the media (SRTP, codecs) VoIP settings.
+type VoipMedia struct {
+	// Srtp is the SRTPMode enum value.
+	Srtp int32
+	// Keying is the list of the SRTPKeying enum values.
+	Keying []int32
+	Codecs []string
 }
