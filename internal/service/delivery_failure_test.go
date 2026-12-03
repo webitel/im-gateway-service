@@ -44,7 +44,7 @@ func TestConvertToThread_LastMessageFailures(t *testing.T) {
 		t.Fatalf("contacts to fetch = %v, want the departed c2", ids)
 	}
 
-	got := convertToThread(thr, contacts).GetLastMsg().GetFailures()
+	got := convertToThread("", thr, contacts).GetLastMsg().GetFailures()
 	if len(got) != 2 {
 		t.Fatalf("failures = %d, want 2", len(got))
 	}

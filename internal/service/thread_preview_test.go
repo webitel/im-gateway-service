@@ -45,7 +45,7 @@ func Test_convertToThreadPreview(t *testing.T) {
 			want: &gtwpreview.ThreadPreview{
 				Id:        "p1",
 				ThreadId:  "t1",
-				Contact:   convertToContact(target),
+				Contact:   convertToContact("", target),
 				CreatedAt: 100,
 				ExpiresAt: 200,
 			},
@@ -66,8 +66,8 @@ func Test_convertToThreadPreview(t *testing.T) {
 			want: &gtwpreview.ThreadPreview{
 				Id:        "p2",
 				ThreadId:  "t2",
-				Contact:   convertToContact(target),
-				Initiator: convertToContact(initiator),
+				Contact:   convertToContact("", target),
+				Initiator: convertToContact("", initiator),
 				CreatedAt: 300,
 				ExpiresAt: 400,
 			},

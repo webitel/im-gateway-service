@@ -58,7 +58,7 @@ func (s *updates) GetUpdates(ctx context.Context, query *dto.GetUpdatesRequest) 
 		return nil, err
 	}
 
-	if err := s.enrich(ctx, query.DomainID, resp.Threads); err != nil {
+	if err := s.enrich(ctx, identity.GetIssuer(), query.DomainID, resp.Threads); err != nil {
 		s.logger.Error("failed to resolve update contacts", slog.Any("err", err))
 
 		return nil, err
@@ -67,8 +67,9 @@ func (s *updates) GetUpdates(ctx context.Context, query *dto.GetUpdatesRequest) 
 	return resp, nil
 }
 
-// enrich resolves every contact the threads reference with one contact search.
-func (s *updates) enrich(ctx context.Context, domainID int32, threads []*dto.ThreadUpdates) error {
+// enrich resolves every contact the threads reference with one contact search;
+// names are picked for readerIss.
+func (s *updates) enrich(ctx context.Context, readerIss string, domainID int32, threads []*dto.ThreadUpdates) error {
 	ids := updatesContactIDs(threads)
 	if len(ids) == 0 {
 		return nil
@@ -89,7 +90,7 @@ func (s *updates) enrich(ctx context.Context, domainID int32, threads []*dto.Thr
 	}
 
 	for _, t := range threads {
-		imap := senderMap(found.GetContacts(), t.From)
+		imap := senderMap(readerIss, found.GetContacts(), t.From)
 
 		messages := t.Messages
 		if t.TopMessage != nil {
@@ -117,7 +118,7 @@ func (s *updates) enrich(ctx context.Context, domainID int32, threads []*dto.Thr
 		}
 
 		if t.RawDialog != nil {
-			t.Dialog = convertToThread(t.RawDialog, byID)
+			t.Dialog = convertToThread(readerIss, t.RawDialog, byID)
 		}
 	}
 
