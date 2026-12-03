@@ -44,6 +44,7 @@ type Identifier interface {
 	GetDomainID() int64
 	GetIssuer() string
 	GetName() string
+	GetChatName() string
 	GetApplicationID() string
 	GetVia() string
 	GetViaPtr() *string

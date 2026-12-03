@@ -44,12 +44,14 @@ func Test_convertToThread(t *testing.T) {
 	tests := []struct {
 		name string // description of this test case
 		// Named input parameters for target function.
+		readerIss   string
 		thr         *threadv1.Thread
 		contactData map[string]*contactv1.Contact
 		want        *gtwthread.Thread
 	}{
 		{
-			name: "Test with a simple thread and valid contact data",
+			name:      "Test with a simple thread and valid contact data",
+			readerIss: WebitelIssuer,
 			thr: &threadv1.Thread{
 				Id:          "thread1",
 				Kind:        threadv1.ThreadKind_DIRECT,
@@ -98,14 +100,104 @@ func Test_convertToThread(t *testing.T) {
 				},
 			},
 		},
+		{
+			name:        "external reader sees operator chat display name",
+			readerIss:   "portal",
+			thr:         singleMemberThread("op"),
+			contactData: map[string]*contactv1.Contact{"op": operatorContact("Support")},
+			want:        singleMemberWant("Support", WebitelIssuer, "op", "operator"),
+		},
+		{
+			name:        "webitel reader sees operator real name",
+			readerIss:   WebitelIssuer,
+			thr:         singleMemberThread("op"),
+			contactData: map[string]*contactv1.Contact{"op": operatorContact("Support")},
+			want:        singleMemberWant("Real Name", WebitelIssuer, "op", "operator"),
+		},
+		{
+			name:        "system reader with empty issuer sees operator real name",
+			readerIss:   "",
+			thr:         singleMemberThread("op"),
+			contactData: map[string]*contactv1.Contact{"op": operatorContact("Support")},
+			want:        singleMemberWant("Real Name", WebitelIssuer, "op", "operator"),
+		},
+		{
+			name:        "external reader sees real name when operator chat display name is empty",
+			readerIss:   "portal",
+			thr:         singleMemberThread("op"),
+			contactData: map[string]*contactv1.Contact{"op": operatorContact("")},
+			want:        singleMemberWant("Real Name", WebitelIssuer, "op", "operator"),
+		},
+		{
+			name:      "external reader never sees chat display name of non-operator contact",
+			readerIss: "portal",
+			thr:       singleMemberThread("cust"),
+			contactData: map[string]*contactv1.Contact{"cust": {
+				Id:              "cust",
+				Name:            "Real Name",
+				ChatDisplayName: "Support",
+				Subject:         "cust",
+				IssId:           "portal",
+				Username:        "customer",
+			}},
+			want: singleMemberWant("Real Name", "portal", "cust", "customer"),
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := convertToThread(tt.thr, tt.contactData)
+			got := convertToThread(tt.readerIss, tt.thr, tt.contactData)
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("convertToThread() = got %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// operatorContact returns a contact owned by the "webitel" issuer, i.e. an operator.
+func operatorContact(chatDisplayName string) *contactv1.Contact {
+	return &contactv1.Contact{
+		Id:              "op",
+		Name:            "Real Name",
+		ChatDisplayName: chatDisplayName,
+		Subject:         "op",
+		IssId:           WebitelIssuer,
+		Username:        "operator",
+	}
+}
+
+// singleMemberThread returns a direct thread whose only member is contactID.
+func singleMemberThread(contactID string) *threadv1.Thread {
+	return &threadv1.Thread{
+		Id:   "thread1",
+		Kind: threadv1.ThreadKind_DIRECT,
+		Members: []*threadv1.ThreadMember{
+			{
+				Id:        "member1",
+				Role:      threadv1.ThreadRole_ROLE_OWNER,
+				ContactId: contactID,
+			},
+		},
+	}
+}
+
+// singleMemberWant is the expected conversion of singleMemberThread for a member
+// contact with the given display name, issuer, subject and username.
+func singleMemberWant(name, iss, sub, username string) *gtwthread.Thread {
+	return &gtwthread.Thread{
+		Id:   "thread1",
+		Type: gtwthread.ThreadKind_DIRECT,
+		Members: []*gtwthread.ThreadMember{
+			{
+				Id:   "member1",
+				Role: gtwthread.ThreadRole_ROLE_OWNER,
+				Contact: &gtwthread.Contact{
+					Name:     name,
+					Iss:      iss,
+					Sub:      sub,
+					Username: username,
+				},
+			},
+		},
 	}
 }
 
@@ -225,6 +317,7 @@ func (i searchCallerIdentity) GetContactID() string      { return i.contactID }
 func (i searchCallerIdentity) GetDomainID() int64        { return 1 }
 func (i searchCallerIdentity) GetIssuer() string         { return "" }
 func (i searchCallerIdentity) GetName() string           { return "" }
+func (i searchCallerIdentity) GetChatName() string       { return "" }
 func (i searchCallerIdentity) GetApplicationID() string  { return "" }
 func (i searchCallerIdentity) GetVia() string            { return "" }
 func (i searchCallerIdentity) GetViaPtr() *string        { return nil }

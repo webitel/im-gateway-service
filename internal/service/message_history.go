@@ -1,7 +1,6 @@
 package service
 
 import (
-	"cmp"
 	"context"
 	"log/slog"
 	"maps"
@@ -90,7 +89,7 @@ func (s *messageHistory) Search(ctx context.Context, searchQuery *dto.SearchMess
 		}
 	}
 
-	identityMap, err := s.fetchParticipantMap(ctx, searchQuery.DomainID, fromInternal, reactedBy...)
+	identityMap, err := s.fetchParticipantMap(ctx, identity.GetIssuer(), searchQuery.DomainID, fromInternal, reactedBy...)
 	if err != nil {
 		log.Error("failed to fetch participants info", slog.Any("err", err))
 		return nil, err
@@ -141,7 +140,7 @@ func (s *messageHistory) SearchMessages(ctx context.Context, query *dto.SearchMe
 		}
 	}
 
-	identityMap, err := s.fetchParticipantMap(ctx, query.DomainID, fromInternal, reactedBy...)
+	identityMap, err := s.fetchParticipantMap(ctx, identity.GetIssuer(), query.DomainID, fromInternal, reactedBy...)
 	if err != nil {
 		log.Error("failed to fetch participants info", slog.Any("err", err))
 		return nil, err
@@ -183,7 +182,7 @@ func (s *messageHistory) SearchLeftThreads(ctx context.Context, query *dto.Searc
 		return nil, err
 	}
 
-	identityMap, err := s.fetchParticipantMap(ctx, query.DomainID, fromInternal)
+	identityMap, err := s.fetchParticipantMap(ctx, identity.GetIssuer(), query.DomainID, fromInternal)
 	if err != nil {
 		log.Error("failed to fetch participants info", slog.Any("err", err))
 		return nil, err
@@ -194,11 +193,31 @@ func (s *messageHistory) SearchLeftThreads(ctx context.Context, query *dto.Searc
 	return response, nil
 }
 
+// participantFields lists the contact-card fields requested for message senders
+// and reactors. "chat_display_name" is required so external readers can see an
+// operator's chat display name.
+var participantFields = []string{"id", "issuer_id", "type", "subject_id", "username", "name", "is_bot", "chat_display_name"}
+
+// newMessageSender maps a contact card to the sender shown to readerIss. The
+// member is nil for reactors that are not thread members; its getters are nil-safe.
+func newMessageSender(readerIss string, p *contact.Contact, mem *threadv1.ThreadMember) *dto.MessageSender {
+	return &dto.MessageSender{
+		Sub:      p.GetSubject(),
+		Iss:      p.GetIssId(),
+		Type:     p.GetType(),
+		Name:     contactDisplayName(readerIss, p),
+		IsBot:    p.GetIsBot(),
+		MemberID: mem.GetId(),
+		Role:     int(mem.GetRole()),
+		Username: p.GetUsername(),
+	}
+}
+
 // fetchParticipantMap fetches the participant map for the given domain ID and IDs.
 // It returns a map of IDs to MessageSender objects from the imap.
 // If there are no IDs provided, it returns an empty map and no error.
 // If there is an error while fetching the participants, it returns an error.
-func (s *messageHistory) fetchParticipantMap(ctx context.Context, domainID int32, internal []*threadv1.ThreadMember, internalContactIDs ...string) (map[string]*dto.MessageSender, error) {
+func (s *messageHistory) fetchParticipantMap(ctx context.Context, readerIss string, domainID int32, internal []*threadv1.ThreadMember, internalContactIDs ...string) (map[string]*dto.MessageSender, error) {
 	if len(internal) == 0 {
 		return nil, nil
 	}
@@ -211,7 +230,7 @@ func (s *messageHistory) fetchParticipantMap(ctx context.Context, domainID int32
 	concatad := slices.Concat(ids, internalContactIDs)
 
 	external, err := s.contactClient.SearchContact(ctx, &contact.SearchContactRequest{
-		Fields:   []string{"id", "issuer_id", "type", "subject_id", "username", "name", "is_bot"},
+		Fields:   participantFields,
 		DomainId: domainID,
 		Size:     int32(len(concatad)),
 		Ids:      concatad,
@@ -223,16 +242,7 @@ func (s *messageHistory) fetchParticipantMap(ctx context.Context, domainID int32
 	res := make(map[string]*dto.MessageSender, len(external.GetContacts()))
 	for _, p := range external.GetContacts() {
 		if mem, ok := uniqunesMap[p.GetId()]; ok || slices.Contains(internalContactIDs, p.GetId()) {
-			res[p.Id] = &dto.MessageSender{
-				Sub:      p.GetSubject(),
-				Iss:      p.GetIssId(),
-				Type:     p.GetType(),
-				Name:     cmp.Or(p.GetName(), p.GetUsername()),
-				IsBot:    p.GetIsBot(),
-				MemberID: mem.GetId(),
-				Role:     int(mem.GetRole()),
-				Username: p.GetUsername(),
-			}
+			res[p.Id] = newMessageSender(readerIss, p, mem)
 		}
 	}
 	return res, nil
