@@ -22,6 +22,6 @@ plugins:
 
 inputs:
   - git_repo: https://github.com/webitel/protos.git
-    branch: main
+    branch: feat/WMSG-532/contact-chat-display-name
     subdir: im
     depth: 1
