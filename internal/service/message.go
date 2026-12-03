@@ -1,7 +1,6 @@
 package service
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -721,7 +720,8 @@ func (m *MessageService) resolveDefaultContact(ctx context.Context, contactID st
 	return &threadv1.Peer{
 		Kind: &threadv1.Peer_ContactId{ContactId: contact.GetId()},
 		Identity: &threadv1.Identity{
-			Name: cmp.Or(contact.GetName(), contact.GetUsername(), NoNameRecipient),
+			Name:     contactRealName(contact),
+			ChatName: contact.GetChatDisplayName(),
 		},
 	}, nil
 }
@@ -762,9 +762,10 @@ func (m *MessageService) resolveContact(ctx context.Context, sub, iss string, vi
 	return &threadv1.Peer{
 		Kind: &threadv1.Peer_ContactId{ContactId: contact.GetId()},
 		Identity: &threadv1.Identity{
-			Name:   cmp.Or(contact.GetName(), contact.GetUsername(), NoNameRecipient),
-			Via:    via, //nolint:staticcheck // legacy field kept until every im-thread-service reads via_ref
-			ViaRef: viaRef(viaID, "", ""),
+			Name:     contactRealName(contact),
+			ChatName: contact.GetChatDisplayName(),
+			Via:      via, //nolint:staticcheck // legacy field kept until every im-thread-service reads via_ref
+			ViaRef:   viaRef(viaID, "", ""),
 		},
 	}, nil
 }

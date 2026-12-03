@@ -132,7 +132,7 @@ func (s *ThreadPreviewService) UpgradePreviewToFullMember(ctx context.Context, r
 
 	var member *gtwpreview.ThreadMember
 	if m := resp.GetMember(); m != nil {
-		member = convertToMember(m, target)
+		member = convertToMember("", m, target)
 	}
 
 	return &gtwpreview.UpgradePreviewToFullMemberResponse{
@@ -209,11 +209,11 @@ func convertToThreadPreview(p *threadv1.ThreadPreview, target, initiator *contac
 		ExpiresAt: p.GetExpiresAt(),
 	}
 	if target != nil {
-		converted.Contact = convertToContact(target)
+		converted.Contact = convertToContact("", target)
 	}
 
 	if initiator != nil {
-		converted.Initiator = convertToContact(initiator)
+		converted.Initiator = convertToContact("", initiator)
 	}
 
 	return converted
