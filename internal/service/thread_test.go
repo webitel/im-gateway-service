@@ -649,6 +649,11 @@ func Test_newSearchLeftRequest(t *testing.T) {
 			},
 		},
 		{
+			name: "q and duration sort pass through",
+			req:  &gtwthread.SearchLeftRequest{Q: "john", Sort: "-duration"},
+			want: &threadv1.SearchLeftRequest{MemberId: "agent-1", DomainId: 1, Q: "john", Sort: "-duration"},
+		},
+		{
 			name: "nil fields and empty sort stay unset",
 			req:  &gtwthread.SearchLeftRequest{},
 			want: &threadv1.SearchLeftRequest{MemberId: "agent-1", DomainId: 1},
