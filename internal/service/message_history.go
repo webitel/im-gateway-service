@@ -1,7 +1,6 @@
 package service
 
 import (
-	"cmp"
 	"context"
 	"log/slog"
 	"maps"
@@ -88,7 +87,7 @@ func (s *messageHistory) Search(ctx context.Context, searchQuery *dto.SearchMess
 		return nil, err
 	}
 
-	identityMap, err := s.fetchParticipantMap(ctx, searchQuery.DomainID, fromInternal, historyExtraContactIDs(response.Messages)...)
+	identityMap, err := s.fetchParticipantMap(ctx, identity.GetIssuer(), searchQuery.DomainID, fromInternal, historyExtraContactIDs(response.Messages)...)
 	if err != nil {
 		log.Error("failed to fetch participants info", slog.Any("err", err))
 
@@ -154,7 +153,7 @@ func (s *messageHistory) SearchMessages(ctx context.Context, query *dto.SearchMe
 		}
 	}
 
-	identityMap, err := s.fetchParticipantMap(ctx, query.DomainID, fromInternal, quotedSenders...)
+	identityMap, err := s.fetchParticipantMap(ctx, identity.GetIssuer(), query.DomainID, fromInternal, quotedSenders...)
 	if err != nil {
 		log.Error("failed to fetch participants info", slog.Any("err", err))
 
@@ -219,7 +218,7 @@ func (s *messageHistory) SearchLeftThreads(ctx context.Context, query *dto.Searc
 		}
 	}
 
-	identityMap, err := s.fetchParticipantMap(ctx, query.DomainID, fromInternal, quotedSenders...)
+	identityMap, err := s.fetchParticipantMap(ctx, identity.GetIssuer(), query.DomainID, fromInternal, quotedSenders...)
 	if err != nil {
 		log.Error("failed to fetch participants info", slog.Any("err", err))
 
@@ -272,7 +271,7 @@ func (s *messageHistory) GetRevisions(ctx context.Context, query *dto.GetMessage
 		}
 	}
 
-	identityMap, err := s.fetchParticipantMap(ctx, query.DomainID, nil, changers...)
+	identityMap, err := s.fetchParticipantMap(ctx, identity.GetIssuer(), query.DomainID, nil, changers...)
 	if err != nil {
 		log.Error("failed to fetch changers info", slog.Any("err", err))
 
@@ -315,7 +314,7 @@ func historyExtraContactIDs(messages []*dto.HistoryMessage) []string {
 // It returns a map of IDs to MessageSender objects from the imap.
 // If there are no IDs provided, it returns an empty map and no error.
 // If there is an error while fetching the participants, it returns an error.
-func (s *messageHistory) fetchParticipantMap(ctx context.Context, domainID int32, internal []*threadv1.ThreadMember, internalContactIDs ...string) (map[string]*dto.MessageSender, error) {
+func (s *messageHistory) fetchParticipantMap(ctx context.Context, readerIss string, domainID int32, internal []*threadv1.ThreadMember, internalContactIDs ...string) (map[string]*dto.MessageSender, error) {
 	if len(internal) == 0 && len(internalContactIDs) == 0 {
 		return make(map[string]*dto.MessageSender), nil
 	}
@@ -329,7 +328,7 @@ func (s *messageHistory) fetchParticipantMap(ctx context.Context, domainID int32
 	concatad := slices.Concat(ids, internalContactIDs)
 
 	external, err := s.contactClient.SearchContact(ctx, &contact.SearchContactRequest{
-		Fields:   []string{"id", "issuer_id", "type", "subject_id", "username", "name", "is_bot"},
+		Fields:   participantFields,
 		DomainId: domainID,
 		Size:     int32(len(concatad)),
 		Ids:      concatad,
@@ -338,11 +337,17 @@ func (s *messageHistory) fetchParticipantMap(ctx context.Context, domainID int32
 		return nil, err
 	}
 
-	return senderMap(external.GetContacts(), internal), nil
+	return senderMap(readerIss, external.GetContacts(), internal), nil
 }
 
-// senderMap resolves contacts into history's sender shape; member id and role come from members.
-func senderMap(contacts []*contact.Contact, members []*threadv1.ThreadMember) map[string]*dto.MessageSender {
+// participantFields lists the contact-card fields requested for message senders,
+// reactors and variable setters. "chat_display_name" is required so external
+// readers can see an operator's chat display name.
+var participantFields = []string{"id", "issuer_id", "type", "subject_id", "username", "name", "is_bot", "chat_display_name"}
+
+// senderMap resolves contacts into history's sender shape as seen by readerIss;
+// member id and role come from members.
+func senderMap(readerIss string, contacts []*contact.Contact, members []*threadv1.ThreadMember) map[string]*dto.MessageSender {
 	byContact := make(map[string]*threadv1.ThreadMember, len(members))
 	for _, m := range members {
 		byContact[m.GetContactId()] = m
@@ -356,7 +361,7 @@ func senderMap(contacts []*contact.Contact, members []*threadv1.ThreadMember) ma
 			Sub:       p.GetSubject(),
 			Iss:       p.GetIssId(),
 			Type:      p.GetType(),
-			Name:      cmp.Or(p.GetName(), p.GetUsername()),
+			Name:      contactDisplayName(readerIss, p),
 			IsBot:     p.GetIsBot(),
 			MemberID:  mem.GetId(),
 			Role:      int(mem.GetRole()),
