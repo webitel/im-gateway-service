@@ -46,8 +46,10 @@ type Identity struct {
 	DomainID  int64
 	Issuer    string
 	Name      string
-	Via       string
-	AppID     string
+	// ChatName is the operator's chat display name (wbt_user.chat_name); empty when unset.
+	ChatName string
+	Via      string
+	AppID    string
 
 	Permissions []string
 }
@@ -70,6 +72,10 @@ func (i *Identity) GetIssuer() string {
 
 func (i *Identity) GetName() string {
 	return i.Name
+}
+
+func (i *Identity) GetChatName() string {
+	return i.ChatName
 }
 
 func (i *Identity) GetApplicationID() string {
@@ -287,6 +293,7 @@ func (da *Authorizer) resolveUserIdentity(ctx context.Context) (context.Context,
 		DomainID:  auth.Dc,
 		Issuer:    auth.Contact.Iss,
 		Name:      cmp.Or(contact.Name, contact.GivenName, contact.Username, "Unknown"),
+		ChatName:  contact.ChatName,
 		AppID:     auth.AppId,
 
 		Permissions: auth.Permissions,

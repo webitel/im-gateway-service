@@ -62,8 +62,9 @@ func (t *thread) prepareCreateDirectConfig(ctx context.Context, req *gtwthread.T
 				ContactId: session.GetContactID(),
 			},
 			Identity: &threadv1.Identity{
-				Issuer: session.GetIssuer(),
-				Name:   session.GetName(),
+				Issuer:   session.GetIssuer(),
+				Name:     session.GetName(),
+				ChatName: session.GetChatName(),
 			},
 		},
 		Type: &threadv1.ThreadManagementCreateRequest_Direct{
@@ -71,8 +72,9 @@ func (t *thread) prepareCreateDirectConfig(ctx context.Context, req *gtwthread.T
 				Member: &threadv1.Peer{
 					Kind: &threadv1.Peer_ContactId{ContactId: directMember.Id},
 					Identity: &threadv1.Identity{
-						Issuer: directMember.GetIssId(),
-						Name:   directMember.GetName(),
+						Issuer:   directMember.GetIssId(),
+						Name:     contactRealName(directMember),
+						ChatName: directMember.GetChatDisplayName(),
 					},
 				},
 			},
@@ -112,12 +114,12 @@ func (t *thread) Create(ctx context.Context, req *gtwthread.ThreadManagementCrea
 		return nil, err
 	}
 
-	response := convertToThread(internalResponse.GetThread(), contacts)
+	response := convertToThread(session.GetIssuer(), internalResponse.GetThread(), contacts)
 
 	threadSubject := ""
 	for _, c := range contacts {
 		if c.Id != session.GetContactID() {
-			threadSubject = cmp.Or(c.GetName(), c.GetUsername())
+			threadSubject = contactDisplayName(session.GetIssuer(), c)
 			break
 		}
 	}
@@ -343,7 +345,7 @@ func (t *thread) Search(ctx context.Context, searchQuery *gtwthread.ThreadSearch
 
 	res := []*gtwthread.Thread{}
 	for _, thr := range internalThreads.GetItems() {
-		converted := convertToThread(thr, contacts)
+		converted := convertToThread(identity.GetIssuer(), thr, contacts)
 		res = append(res, converted)
 	}
 
@@ -410,7 +412,7 @@ func (t *thread) SearchLeft(ctx context.Context, request *gtwthread.SearchLeftRe
 
 	res := make([]*gtwthread.Thread, 0, len(threads.GetItems()))
 	for _, thr := range threads.GetItems() {
-		res = append(res, convertToThread(thr, contacts))
+		res = append(res, convertToThread(identity.GetIssuer(), thr, contacts))
 	}
 
 	return res, threads.Next, nil
@@ -442,7 +444,7 @@ func (t *thread) Get(ctx context.Context, req *gtwthread.GetThreadRequest) (*gtw
 		return nil, err
 	}
 
-	return convertToThread(internalThread, contacts), nil
+	return convertToThread(identity.GetIssuer(), internalThread, contacts), nil
 }
 
 func (t *thread) SetVariables(ctx context.Context, req *gtwthread.SetVariablesRequest) (*gtwthread.ThreadVariables, error) {
@@ -465,7 +467,7 @@ func (t *thread) SetVariables(ctx context.Context, req *gtwthread.SetVariablesRe
 		return nil, err
 	}
 
-	threadVars, err := t.convertToThreadVariables(ctx, response, int32(identity.GetDomainID()))
+	threadVars, err := t.convertToThreadVariables(ctx, response, int32(identity.GetDomainID()), identity.GetIssuer())
 	if err != nil {
 		log.Error("convert to thread variables", "err", err, "thread_id", req.GetThreadId(), "contact_id", identity.GetContactID())
 		return nil, err
@@ -497,7 +499,7 @@ func (t *thread) SearchVariables(ctx context.Context, req *gtwthread.SearchVaria
 
 	var vars []*gtwthread.ThreadVariables
 	for _, item := range response.GetItems() {
-		v, err := t.convertToThreadVariables(ctx, item, int32(identity.GetDomainID()))
+		v, err := t.convertToThreadVariables(ctx, item, int32(identity.GetDomainID()), identity.GetIssuer())
 		if err != nil {
 			log.Error("convert to thread variables", "err", err)
 			return nil, err
@@ -529,7 +531,7 @@ func (t *thread) LocateVariables(ctx context.Context, req *gtwthread.LocateVaria
 		return nil, err
 	}
 
-	v, err := t.convertToThreadVariables(ctx, response, int32(identity.GetDomainID()))
+	v, err := t.convertToThreadVariables(ctx, response, int32(identity.GetDomainID()), identity.GetIssuer())
 	if err != nil {
 		log.Error("convert to thread variables", "err", err)
 		return nil, err
@@ -558,7 +560,7 @@ func (t *thread) FlushVariables(ctx context.Context, req *gtwthread.FlushVariabl
 		return nil, err
 	}
 
-	v, err := t.convertToThreadVariables(ctx, response, int32(identity.GetDomainID()))
+	v, err := t.convertToThreadVariables(ctx, response, int32(identity.GetDomainID()), identity.GetIssuer())
 	if err != nil {
 		log.Error("convert to thread variables", "err", err)
 		return nil, err
@@ -599,7 +601,7 @@ func (t *thread) collectUniqueContactsFromThread(threads []*threadv1.Thread) []s
 	return slices.Collect(maps.Keys(uniqueMap))
 }
 
-func convertToThread(thr *threadv1.Thread, contactData map[string]*contact.Contact) *gtwthread.Thread {
+func convertToThread(readerIss string, thr *threadv1.Thread, contactData map[string]*contact.Contact) *gtwthread.Thread {
 	var (
 		members               = make([]*gtwthread.ThreadMember, 0, len(thr.GetMembers()))
 		findLastMessageSender = thr.LastMsg != nil
@@ -612,7 +614,7 @@ func convertToThread(thr *threadv1.Thread, contactData map[string]*contact.Conta
 				Subject: toConvert.GetContactId(),
 			}
 		}
-		member := convertToMember(toConvert, correspondingContact)
+		member := convertToMember(readerIss, toConvert, correspondingContact)
 		members = append(members, member)
 
 		if findLastMessageSender && toConvert.GetContactId() == thr.LastMsg.GetSenderId() {
@@ -628,7 +630,7 @@ func convertToThread(thr *threadv1.Thread, contactData map[string]*contact.Conta
 			contact := contactData[v.GetSetBy()]
 			vars[k] = &gtwthread.VariableEntry{
 				Value: v.GetValue(),
-				SetBy: convertToContact(contact),
+				SetBy: convertToContact(readerIss, contact),
 				SetAt: v.GetSetAt(),
 			}
 		}
@@ -650,10 +652,10 @@ func convertToThread(thr *threadv1.Thread, contactData map[string]*contact.Conta
 	}
 }
 
-func convertToMember(m *threadv1.ThreadMember, contact *contact.Contact) *gtwthread.ThreadMember {
+func convertToMember(readerIss string, m *threadv1.ThreadMember, contact *contact.Contact) *gtwthread.ThreadMember {
 	converted := &gtwthread.ThreadMember{
 		Id:      m.GetId(),
-		Contact: convertToContact(contact),
+		Contact: convertToContact(readerIss, contact),
 		Role:    gtwthread.ThreadRole(m.GetRole()),
 	}
 	if m.Permissions != nil {
@@ -740,18 +742,18 @@ func convertToThreadProto(request []*gtwthread.VariableEntryRequest) []*threadv1
 	return protoRequests
 }
 
-func convertToContact(c *contact.Contact) *gtwthread.Contact {
+func convertToContact(readerIss string, c *contact.Contact) *gtwthread.Contact {
 	return &gtwthread.Contact{
 		Iss:      c.GetIssId(),
 		Sub:      c.GetSubject(),
 		Type:     c.GetType(),
-		Name:     cmp.Or(c.GetName(), c.GetUsername(), NoNameRecipient),
+		Name:     cmp.Or(contactDisplayName(readerIss, c), NoNameRecipient),
 		IsBot:    c.GetIsBot(),
 		Username: c.GetUsername(),
 	}
 }
 
-func (t *thread) convertToThreadVariables(ctx context.Context, response *threadv1.ThreadVariables, domainID int32) (*gtwthread.ThreadVariables, error) {
+func (t *thread) convertToThreadVariables(ctx context.Context, response *threadv1.ThreadVariables, domainID int32, readerIss string) (*gtwthread.ThreadVariables, error) {
 	var log = t.logger.With("operation", "service.thread.convert_to_thread_variables")
 
 	var uniqueSettersSet = make(map[string]struct{})
@@ -762,7 +764,7 @@ func (t *thread) convertToThreadVariables(ctx context.Context, response *threadv
 
 	contacts, err := t.contactClient.SearchContact(ctx, &contactv1.SearchContactRequest{
 		Size:     int32(len(uniqueSettersIDs)),
-		Fields:   []string{"id", "issuer_id", "type", "subject_id", "username", "name", "is_bot"},
+		Fields:   []string{"id", "issuer_id", "type", "subject_id", "username", "name", "is_bot", "chat_display_name"},
 		DomainId: domainID,
 		Ids:      uniqueSettersIDs,
 	})
@@ -778,7 +780,7 @@ func (t *thread) convertToThreadVariables(ctx context.Context, response *threadv
 			Iss:   c.GetIssId(),
 			Sub:   c.GetSubject(),
 			Type:  c.GetType(),
-			Name:  cmp.Or(c.GetName(), c.GetUsername(), NoNameRecipient),
+			Name:  cmp.Or(contactDisplayName(readerIss, c), NoNameRecipient),
 			IsBot: c.IsBot,
 		}
 	}
