@@ -103,3 +103,21 @@ func TestResolveContactSearchError(t *testing.T) {
 		t.Fatalf("err = %v, want wrapped %v", err, boom)
 	}
 }
+
+// Thread-service picks the direct-thread title by Identity.Issuer, so the
+// recipient identity must carry the contact's issuer and chat display name.
+func TestResolveContactIdentity(t *testing.T) {
+	operator := &impb.Contact{Id: "op", IssId: WebitelIssuer, Subject: "10", Name: "Real Name", ChatDisplayName: "Support"}
+	contacts := &fakeRecipientContacts{stored: []*impb.Contact{operator}}
+	m := &MessageService{logger: slog.New(slog.DiscardHandler), contacter: contacts}
+
+	peer, err := m.resolveContact(context.Background(), "10", WebitelIssuer, nil, 1)
+	if err != nil {
+		t.Fatalf("resolveContact: %v", err)
+	}
+
+	id := peer.GetIdentity()
+	if id.GetIssuer() != WebitelIssuer || id.GetName() != "Real Name" || id.GetChatName() != "Support" {
+		t.Errorf("identity = %v, want issuer %q, name %q, chat name %q", id, WebitelIssuer, "Real Name", "Support")
+	}
+}

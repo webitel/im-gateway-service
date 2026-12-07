@@ -46,7 +46,7 @@ func TestUpdatesEnrich(t *testing.T) {
 		}},
 	}
 
-	if err := s.enrich(context.Background(), 1, []*dto.ThreadUpdates{owned, fresh}); err != nil {
+	if err := s.enrich(context.Background(), "", 1, []*dto.ThreadUpdates{owned, fresh}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -85,7 +85,7 @@ func TestUpdatesEnrich(t *testing.T) {
 func TestUpdatesEnrich_NothingToResolve(t *testing.T) {
 	contacts := &fakeContacts{}
 
-	if err := (&updates{contacts: contacts}).enrich(context.Background(), 1, []*dto.ThreadUpdates{{Left: true}}); err != nil {
+	if err := (&updates{contacts: contacts}).enrich(context.Background(), "", 1, []*dto.ThreadUpdates{{Left: true}}); err != nil {
 		t.Fatal(err)
 	}
 
