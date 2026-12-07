@@ -202,7 +202,7 @@ func Test_convertToThread(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := convertToThread(tt.thr, tt.contactData)
+			got := convertToThread("", tt.thr, tt.contactData)
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("convertToThread() = got %v, want %v", got, tt.want)
 			}
@@ -513,7 +513,7 @@ func TestSetCrmContactValidation(t *testing.T) {
 
 // Members carry the IM contact id so the client can look the contact up in the CRM.
 func Test_convertToContact_ID(t *testing.T) {
-	got := convertToContact(&contactv1.Contact{Id: "0190a6f6-0000-7000-8000-000000000001", IssId: "facebook", Subject: "psid-1", Name: "Ivan"})
+	got := convertToContact("", &contactv1.Contact{Id: "0190a6f6-0000-7000-8000-000000000001", IssId: "facebook", Subject: "psid-1", Name: "Ivan"})
 
 	if got.GetId() != "0190a6f6-0000-7000-8000-000000000001" {
 		t.Errorf("convertToContact().Id = %q, want contact id", got.GetId())
@@ -748,7 +748,7 @@ func Test_thread_withChannel_leftItem(t *testing.T) {
 			Queue:  &threadv1.ThreadQueue{Id: 7, Name: "Sales"},
 		}
 
-		got := th.withChannel(context.Background(), 1, item, nil)
+		got := th.withChannel(context.Background(), readCallerIdentity{}, item, nil)
 
 		if !proto.Equal(got.GetQueue(), &gtwthread.ThreadQueue{Id: 7, Name: "Sales"}) {
 			t.Errorf("withChannel().Queue = %v, want {7 Sales}", got.GetQueue())
@@ -767,7 +767,7 @@ func Test_thread_withChannel_leftItem(t *testing.T) {
 		res := &fakeChannelResolver{}
 		th := &thread{channels: res}
 
-		got := th.withChannel(context.Background(), 1, &threadv1.Thread{Id: "dlg-2"}, nil)
+		got := th.withChannel(context.Background(), readCallerIdentity{}, &threadv1.Thread{Id: "dlg-2"}, nil)
 
 		if got.GetQueue() != nil {
 			t.Errorf("withChannel().Queue = %v, want nil", got.GetQueue())
@@ -782,7 +782,7 @@ func Test_thread_withChannel_leftItem(t *testing.T) {
 		th := &thread{}
 		item := &threadv1.Thread{Id: "dlg-3", Queue: &threadv1.ThreadQueue{Id: 9, Name: "Queue"}}
 
-		got := th.withChannel(context.Background(), 1, item, nil)
+		got := th.withChannel(context.Background(), readCallerIdentity{}, item, nil)
 
 		if got.GetChannel() != nil {
 			t.Errorf("withChannel().Channel = %v, want nil", got.GetChannel())
@@ -825,7 +825,7 @@ func Test_newSearchRequest_systemCall(t *testing.T) {
 }
 
 func Test_convertToThread_threadID(t *testing.T) {
-	got := convertToThread(&threadv1.Thread{Id: "period-1", ThreadId: "thread-1"}, nil)
+	got := convertToThread("", &threadv1.Thread{Id: "period-1", ThreadId: "thread-1"}, nil)
 	if got.GetId() != "period-1" {
 		t.Errorf("Id = %q, want %q", got.GetId(), "period-1")
 	}
