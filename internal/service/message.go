@@ -77,6 +77,7 @@ func (m *MessageService) SendContact(ctx context.Context, in *api.SendContactReq
 		From: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 			},
@@ -158,6 +159,7 @@ func (m *MessageService) SendInteractiveCallback(ctx context.Context, in *api.In
 		ReactedBy: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 			},
@@ -198,6 +200,7 @@ func (m *MessageService) SendLocation(ctx context.Context, in *api.SendLocationR
 		From: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 			},
@@ -363,6 +366,7 @@ func (m *MessageService) SendSystemMessage(ctx context.Context, in *dto.SendSyst
 		From: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 			},
@@ -462,6 +466,7 @@ func (m *MessageService) EditMessage(ctx context.Context, in *api.EditMessageReq
 		EditedBy: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 			},
@@ -589,6 +594,7 @@ func (m *MessageService) SendTyping(ctx context.Context, in *api.SendTypingReque
 // predate via_ref keep working; im-thread prefers via_ref.id when both are set.
 func senderIdentity(identity auth.Identifier) *threadv1.Identity {
 	return &threadv1.Identity{
+		Issuer:   identity.GetIssuer(),
 		Name:     identity.GetName(),
 		ChatName: identity.GetChatName(),
 		Via:      identity.GetViaPtr(), //nolint:staticcheck // legacy field kept until every im-thread-service reads via_ref
@@ -720,6 +726,7 @@ func (m *MessageService) resolveDefaultContact(ctx context.Context, contactID st
 	return &threadv1.Peer{
 		Kind: &threadv1.Peer_ContactId{ContactId: contact.GetId()},
 		Identity: &threadv1.Identity{
+			Issuer:   contact.GetIssId(),
 			Name:     contactRealName(contact),
 			ChatName: contact.GetChatDisplayName(),
 		},
@@ -762,6 +769,7 @@ func (m *MessageService) resolveContact(ctx context.Context, sub, iss string, vi
 	return &threadv1.Peer{
 		Kind: &threadv1.Peer_ContactId{ContactId: contact.GetId()},
 		Identity: &threadv1.Identity{
+			Issuer:   contact.GetIssId(),
 			Name:     contactRealName(contact),
 			ChatName: contact.GetChatDisplayName(),
 			Via:      via, //nolint:staticcheck // legacy field kept until every im-thread-service reads via_ref
