@@ -62,6 +62,7 @@ func (m *MessageService) SendContact(ctx context.Context, in *api.SendContactReq
 		From: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 			},
@@ -107,6 +108,7 @@ func (m *MessageService) SendInteractive(ctx context.Context, in *api.SendIntera
 	converted.From = &threadv1.Peer{
 		Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 		Identity: &threadv1.Identity{
+			Issuer:   identity.GetIssuer(),
 			Name:     identity.GetName(),
 			ChatName: identity.GetChatName(),
 			Via:      identity.GetViaPtr(),
@@ -137,6 +139,7 @@ func (m *MessageService) SendInteractiveCallback(ctx context.Context, in *api.In
 		ReactedBy: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 			},
@@ -173,6 +176,7 @@ func (m *MessageService) SendLocation(ctx context.Context, in *api.SendLocationR
 		From: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 			},
@@ -223,6 +227,7 @@ func (m *MessageService) SendText(ctx context.Context, in *dto.SendTextRequest) 
 		From: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 				Via:      identity.GetViaPtr(),
@@ -258,6 +263,7 @@ func (m *MessageService) SendDocument(ctx context.Context, in *dto.SendDocumentR
 		From: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 				Via:      identity.GetViaPtr(),
@@ -292,6 +298,7 @@ func (m *MessageService) SendSystemMessage(ctx context.Context, in *dto.SendSyst
 		From: &threadv1.Peer{
 			Kind: &threadv1.Peer_ContactId{ContactId: identity.GetContactID()},
 			Identity: &threadv1.Identity{
+				Issuer:   identity.GetIssuer(),
 				Name:     identity.GetName(),
 				ChatName: identity.GetChatName(),
 			},
@@ -396,6 +403,7 @@ func (m *MessageService) resolveContact(ctx context.Context, sub, iss string, vi
 	return &threadv1.Peer{
 		Kind: &threadv1.Peer_ContactId{ContactId: contact.GetId()},
 		Identity: &threadv1.Identity{
+			Issuer:   contact.GetIssId(),
 			Name:     contactRealName(contact),
 			ChatName: contact.GetChatDisplayName(),
 			Via:      via,
