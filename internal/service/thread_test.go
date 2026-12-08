@@ -830,17 +830,42 @@ func Test_newSearchRequest_systemCall(t *testing.T) {
 }
 
 func Test_newSearchRequest_cursor(t *testing.T) {
-	got, err := newSearchRequest(&gtwthread.ThreadSearchRequest{Size: 10, Sort: "-channel_name", Cursor: "abc"}, readCallerIdentity{contactID: "agent-1"}, false)
+	value := "01a0ecbf-6905-71a6-bbaa-b9ef96baefa2"
+	cursor := &gtwthread.ThreadSearchCursorRequest{Id: "01a09036-963d-7698-9aa8-6bd13b4e93c6", Value: &value}
+
+	got, err := newSearchRequest(&gtwthread.ThreadSearchRequest{Size: 10, Sort: "-channel_name", Cursor: cursor}, readCallerIdentity{contactID: "agent-1"}, false)
 	if err != nil {
 		t.Fatalf("newSearchRequest() error = %v", err)
 	}
 
-	if got.GetCursor() != "abc" {
-		t.Errorf("newSearchRequest().Cursor = %q, want %q", got.GetCursor(), "abc")
+	if got.GetCursor().GetId() != cursor.GetId() || got.GetCursor().GetValue() != value {
+		t.Errorf("newSearchRequest().Cursor = %v, want id %q value %q", got.GetCursor(), cursor.GetId(), value)
 	}
 
 	if got.GetSort() != "-source_name" {
 		t.Errorf("newSearchRequest().Sort = %q, want %q", got.GetSort(), "-source_name")
+	}
+}
+
+func Test_newSearchRequest_noCursor(t *testing.T) {
+	got, err := newSearchRequest(&gtwthread.ThreadSearchRequest{Size: 10}, readCallerIdentity{contactID: "agent-1"}, false)
+	if err != nil {
+		t.Fatalf("newSearchRequest() error = %v", err)
+	}
+
+	if got.GetCursor() != nil {
+		t.Errorf("newSearchRequest().Cursor = %v, want nil", got.GetCursor())
+	}
+}
+
+func Test_threadSearchCursorToGateway(t *testing.T) {
+	if threadSearchCursorToGateway(nil) != nil {
+		t.Error("threadSearchCursorToGateway(nil) != nil")
+	}
+
+	got := threadSearchCursorToGateway(&threadv1.ThreadSearchCursorResponse{Id: "id-1"})
+	if got.GetId() != "id-1" || got.Value != nil {
+		t.Errorf("threadSearchCursorToGateway() = %v, want id-1 without value", got)
 	}
 }
 

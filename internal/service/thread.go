@@ -619,7 +619,7 @@ func (t *thread) Search(ctx context.Context, searchQuery *gtwthread.ThreadSearch
 	return &gtwthread.SearchThreadResponse{
 		Items:         res,
 		Next:          internalThreads.GetNext(),
-		NextCursor:    internalThreads.GetNextCursor(),
+		NextCursor:    threadSearchCursorToGateway(internalThreads.GetNextCursor()),
 		UpdatesCursor: internalThreads.GetUpdatesCursor(),
 	}, nil
 }
@@ -644,7 +644,7 @@ func newSearchRequest(searchQuery *gtwthread.ThreadSearchRequest, identity auth.
 		Size:         searchQuery.GetSize(),
 		Sort:         toInternalThreadSort(searchQuery.GetSort()),
 		Page:         searchQuery.GetPage(),
-		Cursor:       searchQuery.GetCursor(),
+		Cursor:       threadSearchCursorToInternal(searchQuery.GetCursor()),
 		Kinds:        gtwThreadKindToInternal(searchQuery.GetTypes()),
 		Unread:       searchQuery.GetUnread(),
 		Tags:         searchQuery.GetTags(),
@@ -1093,6 +1093,22 @@ func convertThreadQueue(q *threadv1.ThreadQueue) *gtwthread.ThreadQueue {
 	}
 
 	return &gtwthread.ThreadQueue{Id: q.GetId(), Name: q.GetName()}
+}
+
+func threadSearchCursorToInternal(c *gtwthread.ThreadSearchCursorRequest) *threadv1.ThreadSearchCursorRequest {
+	if c == nil {
+		return nil
+	}
+
+	return &threadv1.ThreadSearchCursorRequest{Id: c.GetId(), Value: c.Value}
+}
+
+func threadSearchCursorToGateway(c *threadv1.ThreadSearchCursorResponse) *gtwthread.ThreadSearchCursorResponse {
+	if c == nil {
+		return nil
+	}
+
+	return &gtwthread.ThreadSearchCursorResponse{Id: c.GetId(), Value: c.Value}
 }
 
 func convertThreadTags(tags []*threadv1.ChatTag) []*gtwthread.ChatTag {
