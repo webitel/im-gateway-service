@@ -829,6 +829,21 @@ func Test_newSearchRequest_systemCall(t *testing.T) {
 	}
 }
 
+func Test_newSearchRequest_cursor(t *testing.T) {
+	got, err := newSearchRequest(&gtwthread.ThreadSearchRequest{Size: 10, Sort: "-channel_name", Cursor: "abc"}, readCallerIdentity{contactID: "agent-1"}, false)
+	if err != nil {
+		t.Fatalf("newSearchRequest() error = %v", err)
+	}
+
+	if got.GetCursor() != "abc" {
+		t.Errorf("newSearchRequest().Cursor = %q, want %q", got.GetCursor(), "abc")
+	}
+
+	if got.GetSort() != "-source_name" {
+		t.Errorf("newSearchRequest().Sort = %q, want %q", got.GetSort(), "-source_name")
+	}
+}
+
 func Test_convertToThread_threadID(t *testing.T) {
 	got := convertToThread("", &threadv1.Thread{Id: "period-1", ThreadId: "thread-1"}, nil)
 	if got.GetId() != "period-1" {
