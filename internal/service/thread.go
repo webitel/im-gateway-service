@@ -619,6 +619,7 @@ func (t *thread) Search(ctx context.Context, searchQuery *gtwthread.ThreadSearch
 	return &gtwthread.SearchThreadResponse{
 		Items:         res,
 		Next:          internalThreads.GetNext(),
+		NextCursor:    internalThreads.GetNextCursor(),
 		UpdatesCursor: internalThreads.GetUpdatesCursor(),
 	}, nil
 }
@@ -643,6 +644,7 @@ func newSearchRequest(searchQuery *gtwthread.ThreadSearchRequest, identity auth.
 		Size:         searchQuery.GetSize(),
 		Sort:         toInternalThreadSort(searchQuery.GetSort()),
 		Page:         searchQuery.GetPage(),
+		Cursor:       searchQuery.GetCursor(),
 		Kinds:        gtwThreadKindToInternal(searchQuery.GetTypes()),
 		Unread:       searchQuery.GetUnread(),
 		Tags:         searchQuery.GetTags(),
