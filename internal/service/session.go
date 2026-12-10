@@ -2,9 +2,14 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"strconv"
 	"sync"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
@@ -162,17 +167,23 @@ func (s *uploadSession) finalize() (*dto.FileMetadata, error) {
 	if err := s.stream.Send(&storagev1.SafeUploadFileRequest{
 		Data: &storagev1.SafeUploadFileRequest_Chunk{},
 	}); err != nil {
-		return nil, err
+		return nil, storeErr(uploadStreamErr(s.stream, err))
 	}
 
 	msg, err := s.stream.Recv()
 	if err != nil {
-		return nil, err
+		return nil, storeErr(err)
 	}
 
 	meta := msg.GetMetadata()
 	if meta == nil {
 		return nil, errors.New("storage: expected Metadata as final stream response")
+	}
+
+	// im-storage before the write-error fix reports a failed write as Metadata
+	// without a file id; passing it on would hand the client a missing file.
+	if meta.GetFileId() <= 0 || meta.GetCode() == storagev1.UploadStatusCode_Failed {
+		return nil, ErrUploadNotStored
 	}
 
 	return &dto.FileMetadata{
@@ -182,4 +193,33 @@ func (s *uploadSession) finalize() (*dto.FileMetadata, error) {
 		Size:     meta.GetSize(),
 		Hash:     meta.GetSha256Sum(),
 	}, nil
+}
+
+// storeErr marks a write failure storage ends the stream with (Internal,
+// mid-upload or after the last chunk) as a file that was not stored.
+func storeErr(err error) error {
+	if st, ok := status.FromError(err); ok && st.Code() == codes.Internal {
+		return fmt.Errorf("%w: %w", ErrUploadNotStored, err)
+	}
+
+	return err
+}
+
+// uploadStreamErr resolves a Send failure to the status storage ended the
+// stream with: grpc-go's Send returns io.EOF once the server has finished the
+// stream, and the real status is only observable through Recv.
+func uploadStreamErr(stream storagev1.FileService_SafeUploadFileClient, sendErr error) error {
+	if !errors.Is(sendErr, io.EOF) {
+		return sendErr
+	}
+
+	for {
+		if _, err := stream.Recv(); err != nil {
+			if errors.Is(err, io.EOF) {
+				return sendErr
+			}
+
+			return err
+		}
+	}
 }
