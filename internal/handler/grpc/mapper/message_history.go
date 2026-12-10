@@ -103,6 +103,7 @@ func toProtoMessages(messages []*dto.HistoryMessage) []*pb.HistoryMessage {
 			DeletedBy:       toProtoMessageSender(m.DeletedBy),
 			RevisionCount:   m.RevisionCount,
 			Failures:        toProtoDeliveryFailures(m.Failures),
+			OriginThreadId:  m.OriginThreadID,
 		}
 	}
 

@@ -12,6 +12,7 @@ import (
 	"github.com/webitel/im-gateway-service/internal/handler/grpc/mapper"
 	"github.com/webitel/im-gateway-service/internal/handler/grpc/mapper/generated"
 	"github.com/webitel/im-gateway-service/internal/service"
+	"github.com/webitel/im-gateway-service/internal/service/dto"
 )
 
 var _ impb.AccountServer = (*AccountService)(nil)
@@ -42,6 +43,47 @@ func (a *AccountService) Token(ctx context.Context, request *impb.TokenRequest) 
 	}
 
 	return a.outMapper.ToAuthorization(auth)
+}
+
+// LinkIdentity links the anonymous (guest) identity to the authenticated (JWT) Contact.
+// Authenticated: the customer JWT (X-Webitel-Access) resolves the target identity.
+func (a *AccountService) LinkIdentity(ctx context.Context, request *impb.LinkIdentityRequest) (*impb.LinkIdentityResponse, error) {
+	md, ok := metadata.FromIncomingContext(ctx)
+	if !ok {
+		return nil, errors.Forbidden("link identity failed, headers required")
+	}
+
+	res, err := a.accounter.LinkIdentity(ctx, &dto.LinkIdentityRequest{
+		GuestAccessToken: request.GetGuestAccessToken(),
+		State:            request.GetState(),
+		Headers:          md,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	authN, err := a.outMapper.ToAuthorization(res.Authorization)
+	if err != nil {
+		return nil, err
+	}
+
+	source, err := a.outMapper.ToAuthContact(res.Source)
+	if err != nil {
+		return nil, err
+	}
+
+	target, err := a.outMapper.ToAuthContact(res.Target)
+	if err != nil {
+		return nil, err
+	}
+
+	return &impb.LinkIdentityResponse{
+		Authorization: authN,
+		Source:        source,
+		Target:        target,
+		AlreadyLinked: res.AlreadyLinked,
+		Pending:       res.Pending,
+	}, nil
 }
 
 func (a *AccountService) Logout(ctx context.Context, _ *impb.LogoutRequest) (*impb.LogoutResponse, error) {

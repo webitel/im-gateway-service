@@ -89,6 +89,49 @@ func (c *Client) Token(ctx context.Context, in *dto.TokenRequest, opts ...grpc.C
 	return c.inMapper.ToAuthorization(resp)
 }
 
+// LinkIdentity links the anonymous (guest) Contact to the authenticated (JWT) Contact.
+// The customer JWT, client and device are passed in the outgoing context headers.
+func (c *Client) LinkIdentity(ctx context.Context, in *dto.LinkIdentityRequest, opts ...grpc.CallOption) (*dto.LinkIdentityResult, error) {
+	var resp *authv1.LinkIdentityResponse
+
+	err := c.rpc.Execute(ctx, func(api authv1.AccountClient) error {
+		var err error
+
+		resp, err = api.LinkIdentity(ctx, &authv1.LinkIdentityRequest{
+			GuestAccessToken: in.GuestAccessToken,
+			State:            in.State,
+		}, opts...)
+
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	authN, err := c.inMapper.ToAuthorization(resp.GetAuthorization())
+	if err != nil {
+		return nil, err
+	}
+
+	source, err := c.inMapper.ToAuthContact(resp.GetSource())
+	if err != nil {
+		return nil, err
+	}
+
+	target, err := c.inMapper.ToAuthContact(resp.GetTarget())
+	if err != nil {
+		return nil, err
+	}
+
+	return &dto.LinkIdentityResult{
+		Authorization: authN,
+		Source:        source,
+		Target:        target,
+		AlreadyLinked: resp.GetAlreadyLinked(),
+		Pending:       resp.GetPending(),
+	}, nil
+}
+
 func (c *Client) Logout(ctx context.Context, opts ...grpc.CallOption) error {
 	err := c.rpc.Execute(ctx, func(api authv1.AccountClient) error {
 		var err error

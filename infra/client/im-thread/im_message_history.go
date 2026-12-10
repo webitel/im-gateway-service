@@ -370,6 +370,7 @@ func mapMessages(pbMsgs []*threadv1.HistoryMessage) []*dto.HistoryMessage {
 			DeletedBy:       mapThreadMember(m.GetDeletedBy()),
 			RevisionCount:   m.GetRevisionCount(),
 			Failures:        mapDeliveryFailures(m.GetFailures()),
+			OriginThreadID:  m.GetOriginThreadId(),
 		}
 	}
 

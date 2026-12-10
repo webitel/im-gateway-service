@@ -283,6 +283,31 @@ func (c *ThreadClient) FlushVariables(ctx context.Context, req *threadv1.FlushVa
 	return resp, nil
 }
 
+// MergeContactThreads hands over thread membership of the guest (source) contact
+// to the authenticated (target) contact it was linked to. Idempotent.
+func (c *ThreadClient) MergeContactThreads(ctx context.Context, req *threadv1.MergeContactThreadsRequest) (*threadv1.MergeContactThreadsResponse, error) {
+	var (
+		err  error
+		resp *threadv1.MergeContactThreadsResponse
+	)
+
+	err = c.rpc.Execute(ctx, func(tmc threadv1.ThreadManagementClient) error {
+		resp, err = tmc.MergeContactThreads(ctx, req)
+
+		return err
+	})
+	if err != nil {
+		c.logger.Error("failed to merge contact threads", slog.Any("error", err),
+			slog.Int("domain_id", int(req.GetDomainId())),
+			slog.String("source_contact_id", req.GetSourceContactId()),
+			slog.String("target_contact_id", req.GetTargetContactId()))
+
+		return nil, err
+	}
+
+	return resp, nil
+}
+
 func (c *ThreadClient) Create(ctx context.Context, req *threadv1.ThreadManagementCreateRequest) (*threadv1.ThreadManagementCreateResponse, error) {
 	var response *threadv1.ThreadManagementCreateResponse
 

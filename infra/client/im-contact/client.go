@@ -147,3 +147,20 @@ func (c *Client) LocateContact(ctx context.Context, req *contactv1.LocateContact
 
 	return resp, err
 }
+
+// CompleteContactLink marks a pending link of the source (guest) Contact as completed.
+func (c *Client) CompleteContactLink(ctx context.Context, req *contactv1.CompleteContactLinkRequest) (*contactv1.ContactLink, error) {
+	var resp *contactv1.ContactLink
+
+	err := c.rpc.Execute(ctx, func(api contactv1.ContactsClient) error {
+		c.logger.Debug("CONTACTS.COMPLETE_CONTACT_LINK", slog.Any("req", req))
+
+		var err error
+
+		resp, err = api.CompleteContactLink(ctx, req)
+
+		return err
+	})
+
+	return resp, err
+}

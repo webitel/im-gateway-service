@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	Account_Token_FullMethodName                    = "/webitel.im.api.gateway.v1.Account/Token"
 	Account_Inspect_FullMethodName                  = "/webitel.im.api.gateway.v1.Account/Inspect"
+	Account_LinkIdentity_FullMethodName             = "/webitel.im.api.gateway.v1.Account/LinkIdentity"
 	Account_Logout_FullMethodName                   = "/webitel.im.api.gateway.v1.Account/Logout"
 	Account_RegisterDevice_FullMethodName           = "/webitel.im.api.gateway.v1.Account/RegisterDevice"
 	Account_UnregisterDevice_FullMethodName         = "/webitel.im.api.gateway.v1.Account/UnregisterDevice"
@@ -38,6 +39,13 @@ type AccountClient interface {
 	Token(ctx context.Context, in *TokenRequest, opts ...grpc.CallOption) (*Authorization, error)
 	// Inspect current Authorization credentials
 	Inspect(ctx context.Context, in *InspectRequest, opts ...grpc.CallOption) (*Authorization, error)
+	// Link anonymous (guest) identity to the authenticated (JWT) Contact.
+	//
+	// Called once the guest of the widget logs in on the customer site.
+	// [X-Webitel-Access] ; REQUIRED. Customer JWT (target Contact).
+	// [X-Webitel-Client] ; REQUIRED. Application (Client) ID.
+	// [X-Webitel-Device] ; REQUIRED. Device ID.
+	LinkIdentity(ctx context.Context, in *LinkIdentityRequest, opts ...grpc.CallOption) (*LinkIdentityResponse, error)
 	// Logout Device Request
 	Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*LogoutResponse, error)
 	// Register device to receive PUSH notifications
@@ -71,6 +79,16 @@ func (c *accountClient) Inspect(ctx context.Context, in *InspectRequest, opts ..
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Authorization)
 	err := c.cc.Invoke(ctx, Account_Inspect_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *accountClient) LinkIdentity(ctx context.Context, in *LinkIdentityRequest, opts ...grpc.CallOption) (*LinkIdentityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LinkIdentityResponse)
+	err := c.cc.Invoke(ctx, Account_LinkIdentity_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -128,6 +146,13 @@ type AccountServer interface {
 	Token(context.Context, *TokenRequest) (*Authorization, error)
 	// Inspect current Authorization credentials
 	Inspect(context.Context, *InspectRequest) (*Authorization, error)
+	// Link anonymous (guest) identity to the authenticated (JWT) Contact.
+	//
+	// Called once the guest of the widget logs in on the customer site.
+	// [X-Webitel-Access] ; REQUIRED. Customer JWT (target Contact).
+	// [X-Webitel-Client] ; REQUIRED. Application (Client) ID.
+	// [X-Webitel-Device] ; REQUIRED. Device ID.
+	LinkIdentity(context.Context, *LinkIdentityRequest) (*LinkIdentityResponse, error)
 	// Logout Device Request
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
 	// Register device to receive PUSH notifications
@@ -152,6 +177,9 @@ func (UnimplementedAccountServer) Token(context.Context, *TokenRequest) (*Author
 }
 func (UnimplementedAccountServer) Inspect(context.Context, *InspectRequest) (*Authorization, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Inspect not implemented")
+}
+func (UnimplementedAccountServer) LinkIdentity(context.Context, *LinkIdentityRequest) (*LinkIdentityResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method LinkIdentity not implemented")
 }
 func (UnimplementedAccountServer) Logout(context.Context, *LogoutRequest) (*LogoutResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Logout not implemented")
@@ -218,6 +246,24 @@ func _Account_Inspect_Handler(srv interface{}, ctx context.Context, dec func(int
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AccountServer).Inspect(ctx, req.(*InspectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Account_LinkIdentity_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LinkIdentityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountServer).LinkIdentity(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Account_LinkIdentity_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountServer).LinkIdentity(ctx, req.(*LinkIdentityRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -308,6 +354,10 @@ var Account_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Inspect",
 			Handler:    _Account_Inspect_Handler,
+		},
+		{
+			MethodName: "LinkIdentity",
+			Handler:    _Account_LinkIdentity_Handler,
 		},
 		{
 			MethodName: "Logout",
