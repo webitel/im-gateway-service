@@ -145,6 +145,7 @@ func historyFromUpdated(u *threadv1.UpdatedMessage) *threadv1.HistoryMessage {
 		Failures:      u.GetFailures(),
 
 		ReactedMetadata: u.GetReactedMetadata(),
+		ConversationId:  u.GetConversationId(),
 	}
 }
 

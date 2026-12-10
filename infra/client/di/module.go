@@ -24,6 +24,7 @@ var Module = fx.Module(
 		imthread.NewThreadPermissionClient,
 		imthread.NewThreadTagClient,
 		imthread.NewThreadPreviewClient,
+		imthread.NewConversationClient,
 		imthread.NewContactIdentificationClient,
 	),
 	fx.Provide(crmcontacts.New),
