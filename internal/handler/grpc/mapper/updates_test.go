@@ -182,3 +182,27 @@ func TestMapToGetUpdatesProto_ReactedMetadata(t *testing.T) {
 		t.Fatalf("reacted_metadata = %+v", rm)
 	}
 }
+
+func TestConversationIDInHistoryAndUpdatesProto(t *testing.T) {
+	const conv = "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+
+	history := mapper.MapToSearchHistoryProto(&dto.SearchMessageHistoryResponse{
+		Messages: []*dto.HistoryMessage{{ID: "m1", ConversationID: conv}},
+	})
+	if got := history.GetItems()[0].GetConversationId(); got != conv {
+		t.Errorf("history conversation = %q, want %q", got, conv)
+	}
+
+	updates := mapper.MapToGetUpdatesProto(&dto.GetUpdatesResponse{Threads: []*dto.ThreadUpdates{{
+		ThreadID: "t1",
+		Messages: []*dto.HistoryMessage{{ID: "m1", ConversationID: conv}},
+	}}})
+	if got := updates.GetThreads()[0].GetMessages()[0].GetConversationId(); got != conv {
+		t.Errorf("updates conversation = %q, want %q", got, conv)
+	}
+
+	req := mapper.MapSearchMessageHistoryRequestToDTO(&pb.SearchMessageHistoryRequest{ThreadId: "t1", ConversationId: conv})
+	if req.ConversationID != conv {
+		t.Errorf("request conversation = %q, want %q", req.ConversationID, conv)
+	}
+}
