@@ -184,6 +184,11 @@ func (s *AccountService) LinkIdentity(ctx context.Context, request *dto.LinkIden
 		dc = cmp.Or(res.Authorization.Dc, dc)
 	}
 
+	domainID, err := dcInt32(dc)
+	if err != nil {
+		return nil, err
+	}
+
 	log := s.logger.With(
 		slog.Int64("domain_id", dc),
 		slog.String("source_contact_id", res.Source.Id),
@@ -212,7 +217,7 @@ func (s *AccountService) LinkIdentity(ctx context.Context, request *dto.LinkIden
 	svcCtx := metadata.NewOutgoingContext(ctx, metadata.MD{})
 
 	merged, err := s.threadClient.MergeContactThreads(svcCtx, &threadv1.MergeContactThreadsRequest{
-		DomainId:        int32(dc),
+		DomainId:        domainID,
 		SourceContactId: res.Source.Id,
 		TargetContactId: res.Target.Id,
 		SourceSub:       res.Source.Sub,
@@ -230,7 +235,7 @@ func (s *AccountService) LinkIdentity(ctx context.Context, request *dto.LinkIden
 
 	if !completed {
 		_, err = s.contactClient.CompleteContactLink(svcCtx, &contactv1.CompleteContactLinkRequest{
-			DomainId: int32(dc),
+			DomainId: domainID,
 			SourceId: res.Source.Id,
 		})
 		if err != nil {
@@ -287,11 +292,16 @@ func (s *AccountService) enrichContactTypes(ctx context.Context, dc int64, conta
 		return
 	}
 
+	domainID, err := dcInt32(dc)
+	if err != nil {
+		return
+	}
+
 	res, err := s.contactClient.SearchContact(ctx, &contactv1.SearchContactRequest{
 		Ids:      ids,
 		Fields:   []string{"id", "type"},
-		DomainId: int32(dc),
-		Size:     int32(len(ids)),
+		DomainId: domainID,
+		Size:     sizeInt32(len(ids)),
 	})
 	if err != nil {
 		return
