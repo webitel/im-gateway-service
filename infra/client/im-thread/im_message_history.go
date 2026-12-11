@@ -372,6 +372,7 @@ func mapMessages(pbMsgs []*threadv1.HistoryMessage) []*dto.HistoryMessage {
 			RevisionCount:   m.GetRevisionCount(),
 			Failures:        mapDeliveryFailures(m.GetFailures()),
 			ConversationID:  m.GetConversationId(),
+			OriginThreadID:  m.GetOriginThreadId(),
 		}
 	}
 

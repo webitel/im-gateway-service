@@ -134,6 +134,11 @@ type HistoryMessage struct {
 	Failures []*MessageFailure `json:"failures,omitempty"`
 
 	ConversationID string `json:"conversation_id,omitempty"`
+
+	// OriginThreadID is the thread the message was originally posted in when it
+	// differs from ThreadID: the message comes from a thread absorbed into the
+	// requested one by a contact merge. Empty otherwise.
+	OriginThreadID string `json:"origin_thread_id,omitempty"`
 }
 
 type MessageRevision struct {

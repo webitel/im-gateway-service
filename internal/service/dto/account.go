@@ -52,6 +52,31 @@ type RefreshToken struct {
 func (i *RefreshToken) isGrantType() {
 }
 
+// LinkIdentityRequest links the anonymous (guest) identity to the authenticated (JWT) Contact.
+type LinkIdentityRequest struct {
+	// GuestAccessToken is the access token of the guest Authorization (source) ;
+	// empty on retry of a pending link.
+	GuestAccessToken string
+	// State is the opaque state of a pending link to retry ; OPTIONAL.
+	State string
+	// Headers are the incoming request headers (customer JWT, client, device).
+	Headers metadata.MD
+}
+
+// LinkIdentityResult is the result of the identity link.
+type LinkIdentityResult struct {
+	// Authorization (Session) of the target (JWT) Contact.
+	Authorization *Authorization
+	// Source is the guest Contact that was linked.
+	Source *AuthContact
+	// Target is the authenticated Contact linked to.
+	Target *AuthContact
+	// AlreadyLinked reports the source was already linked to the target before.
+	AlreadyLinked bool
+	// Pending reports the hand-over (threads, contact link) is not completed yet.
+	Pending bool
+}
+
 //nolint:revive // field names mirror the im-auth proto messages for goverter auto-mapping.
 type Authorization struct {
 	Dc      int64

@@ -12,7 +12,12 @@ import (
 // domainIDInt32 narrows the caller's domain id to the int32 used by the im-* internal contracts.
 // It fails instead of silently wrapping when the id does not fit.
 func domainIDInt32(identity auth.Identifier) (int32, error) {
-	domainID := identity.GetDomainID()
+	return dcInt32(identity.GetDomainID())
+}
+
+// dcInt32 narrows a domain id to the int32 used by the im-* internal contracts.
+// It fails instead of silently wrapping when the id does not fit.
+func dcInt32(domainID int64) (int32, error) {
 	if domainID < math.MinInt32 || domainID > math.MaxInt32 {
 		return 0, errors.InvalidArgument(
 			fmt.Sprintf("domain id %d is out of int32 range", domainID),

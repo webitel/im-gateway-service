@@ -106,6 +106,7 @@ func toProtoMessages(messages []*dto.HistoryMessage) []*pb.HistoryMessage {
 			RevisionCount:   m.RevisionCount,
 			Failures:        toProtoDeliveryFailures(m.Failures),
 			ConversationId:  m.ConversationID,
+			OriginThreadId:  m.OriginThreadID,
 		}
 	}
 
