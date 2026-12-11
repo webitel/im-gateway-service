@@ -26,6 +26,8 @@ func MapSearchMessageHistoryRequestToDTO(req *pb.SearchMessageHistoryRequest) *d
 		Types:     req.GetTypes(),
 		Cursor:    cursor,
 		Size:      req.GetSize(),
+
+		ConversationID: req.GetConversationId(),
 	}
 }
 
@@ -103,6 +105,7 @@ func toProtoMessages(messages []*dto.HistoryMessage) []*pb.HistoryMessage {
 			DeletedBy:       toProtoMessageSender(m.DeletedBy),
 			RevisionCount:   m.RevisionCount,
 			Failures:        toProtoDeliveryFailures(m.Failures),
+			ConversationId:  m.ConversationID,
 			OriginThreadId:  m.OriginThreadID,
 		}
 	}
@@ -249,6 +252,7 @@ func toProtoUpdatedMessages(messages []*dto.HistoryMessage) []*pb.UpdatedMessage
 			Failures:      h.GetFailures(),
 
 			ReactedMetadata: h.GetReactedMetadata(),
+			ConversationId:  h.GetConversationId(),
 		})
 	}
 

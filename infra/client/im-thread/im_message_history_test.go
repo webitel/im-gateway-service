@@ -45,6 +45,15 @@ func TestToSearchMessageHistoryRequest_SystemCall(t *testing.T) {
 	}
 }
 
+func TestToSearchMessageHistoryRequest_Conversation(t *testing.T) {
+	const conv = "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+
+	req := toSearchMessageHistoryRequest(&dto.SearchMessageHistoryRequest{ThreadIDs: []string{"t1"}, ConversationID: conv})
+	if req.GetConversationId() != conv {
+		t.Errorf("conversation_id = %q, want %q", req.GetConversationId(), conv)
+	}
+}
+
 // Messages of a thread absorbed by a contact merge keep their origin thread.
 func TestMapMessages_OriginThreadID(t *testing.T) {
 	t.Parallel()

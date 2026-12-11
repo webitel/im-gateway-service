@@ -81,6 +81,7 @@ func toSearchMessageHistoryRequest(searchQuery *dto.SearchMessageHistoryRequest)
 		Size:                   searchQuery.Size,
 		CallerId:               searchQuery.CallerID,
 		SystemMessageAllowList: toSystemMessageAllowList(searchQuery.SystemMessageAllowList),
+		ConversationId:         searchQuery.ConversationID,
 	}
 
 	if searchQuery.SystemCall {
@@ -370,6 +371,7 @@ func mapMessages(pbMsgs []*threadv1.HistoryMessage) []*dto.HistoryMessage {
 			DeletedBy:       mapThreadMember(m.GetDeletedBy()),
 			RevisionCount:   m.GetRevisionCount(),
 			Failures:        mapDeliveryFailures(m.GetFailures()),
+			ConversationID:  m.GetConversationId(),
 			OriginThreadID:  m.GetOriginThreadId(),
 		}
 	}

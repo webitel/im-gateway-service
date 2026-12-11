@@ -33,6 +33,7 @@ type SearchMessageHistoryRequest struct {
 	CallerID               string
 	SystemCall             bool
 	SystemMessageAllowList *SystemMessageAllowList
+	ConversationID         string
 }
 
 type SearchMessagesRequest struct {
@@ -131,6 +132,8 @@ type HistoryMessage struct {
 
 	// Failures are the members the message could not be delivered to.
 	Failures []*MessageFailure `json:"failures,omitempty"`
+
+	ConversationID string `json:"conversation_id,omitempty"`
 
 	// OriginThreadID is the thread the message was originally posted in when it
 	// differs from ThreadID: the message comes from a thread absorbed into the
