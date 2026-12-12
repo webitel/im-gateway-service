@@ -790,6 +790,7 @@ func (t *thread) SetVariables(ctx context.Context, req *gtwthread.SetVariablesRe
 		MemberId:  identity.GetContactID(),
 		ThreadId:  req.GetThreadId(),
 		Variables: convertToThreadProto(req.GetVariables()),
+		Scope:     threadv1.VariableScope(req.GetScope()),
 	})
 	if err != nil {
 		log.Error("internal service set variables", "err", err, "thread_id", req.GetThreadId(), "contact_id", identity.GetContactID())
@@ -871,9 +872,10 @@ func (t *thread) LocateVariables(ctx context.Context, req *gtwthread.LocateVaria
 	}
 
 	response, err := t.threadClient.LocateVariables(ctx, &threadv1.LocateVariablesRequest{
-		ThreadId: req.GetThreadId(),
-		CallerId: readCallerID(ctx, identity),
-		DomainId: domainID,
+		ThreadId:       req.GetThreadId(),
+		CallerId:       readCallerID(ctx, identity),
+		DomainId:       domainID,
+		ConversationId: req.GetConversationId(),
 	})
 	if err != nil {
 		log.Error("locate variables", "err", err)
@@ -910,6 +912,7 @@ func (t *thread) FlushVariables(ctx context.Context, req *gtwthread.FlushVariabl
 		MemberId: identity.GetContactID(),
 		ThreadId: req.GetThreadId(),
 		Keys:     req.GetKeys(),
+		Scope:    threadv1.VariableScope(req.GetScope()),
 	})
 	if err != nil {
 		log.Error("flush variables", "err", err)
@@ -998,11 +1001,14 @@ func convertToThread(readerIss string, thr *threadv1.Thread, contactData map[str
 				Value: v.GetValue(),
 				SetBy: convertToContact(readerIss, contact),
 				SetAt: v.GetSetAt(),
+				Scope: gtwthread.VariableScope(v.GetScope()),
 			}
 		}
 
 		threadVars = &gtwthread.ThreadVariables{
-			Variables: vars,
+			ThreadId:       thr.GetId(),
+			Variables:      vars,
+			ConversationId: thr.GetVariables().GetConversationId(),
 		}
 	}
 
@@ -1328,11 +1334,13 @@ func (t *thread) convertToThreadVariables(ctx context.Context, response *threadv
 			Value: v.GetValue(),
 			SetBy: setBy,
 			SetAt: v.GetSetAt(),
+			Scope: gtwthread.VariableScope(v.GetScope()),
 		}
 	}
 
 	return &gtwthread.ThreadVariables{
-		ThreadId:  response.GetThreadId(),
-		Variables: vars,
+		ThreadId:       response.GetThreadId(),
+		Variables:      vars,
+		ConversationId: response.GetConversationId(),
 	}, nil
 }
