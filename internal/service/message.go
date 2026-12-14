@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
+	"google.golang.org/grpc/codes"
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
@@ -44,6 +46,7 @@ type MessageService struct {
 	threader  *imthread.Client
 	contacter recipientContacts
 	vias      recipientVias
+	appConfig AppConfigProvider
 }
 
 // SendContact implements Messenger.
@@ -202,12 +205,13 @@ func (m *MessageService) SendLocation(ctx context.Context, in *api.SendLocationR
 	}, nil
 }
 
-func NewMessageService(logger *slog.Logger, threadClient *imthread.Client, contacter *imcontact.Client, vias *imcontact.ViaClient) *MessageService {
+func NewMessageService(logger *slog.Logger, threadClient *imthread.Client, contacter *imcontact.Client, vias *imcontact.ViaClient, appConfig AppConfigProvider) *MessageService {
 	return &MessageService{
 		logger:    logger,
 		threader:  threadClient,
 		contacter: contacter,
 		vias:      vias,
+		appConfig: appConfig,
 	}
 }
 
@@ -365,7 +369,105 @@ func (m *MessageService) resolveRecipient(ctx context.Context, p shared.Peer, do
 	}
 }
 
+// resolveSendRecipient: a restricted application may still send to a thread_id — a thread can only
+// have been created with an allowed contact (Create/AddMember/Transfer enforce the same policy).
+func (m *MessageService) resolveSendRecipient(ctx context.Context, toPeer shared.Peer, session auth.Identifier) (*threadv1.Peer, error) {
+	domainID, err := domainIDInt32(session)
+	if err != nil {
+		return nil, err
+	}
+
+	policy, err := resolveContactPolicy(ctx, m.appConfig, session)
+	if err != nil {
+		return nil, err
+	}
+
+	// mapper.MapPeerFromProto returns PeerUnspecified for an absent `to` and for a `to` with no kind set.
+	if toPeer.Type == shared.PeerUnspecified {
+		if id, ok := policy.DefaultContactID(); ok {
+			return m.resolveDefaultContact(ctx, id, domainID)
+		}
+
+		return nil, errors.InvalidArgument(
+			"recipient (to) is required: the application has no default contact",
+			errors.WithID("service.message.resolve_send_recipient.missing_to"),
+		)
+	}
+
+	if !policy.Restricted() {
+		return m.resolveRecipient(ctx, toPeer, domainID)
+	}
+
+	switch toPeer.Type {
+	case shared.PeerThread:
+		return m.resolveRecipient(ctx, toPeer, domainID)
+
+	case shared.PeerContact:
+		to, err := m.lookupContact(ctx, toPeer.ID, toPeer.Issuer, toPeer.Via, domainID, false)
+		if err != nil && errors.Code(err) != codes.NotFound {
+			return nil, err
+		}
+
+		// On NotFound to is nil and its contact id is empty.
+		if err := checkContactAllowed(policy, to.GetContactId()); err != nil {
+			m.logger.DebugContext(ctx, "recipient denied by application contacts policy",
+				slog.String("app_id", session.GetApplicationID()),
+				slog.String("contact_id", to.GetContactId()),
+			)
+
+			return nil, err
+		}
+
+		return to, nil
+
+	case shared.PeerUnspecified, shared.PeerGroup, shared.PeerChannel:
+		fallthrough
+	default:
+		return nil, errors.Forbidden(
+			"recipient type is not allowed for this application",
+			errors.WithID("service.message.resolve_send_recipient.peer_type_not_allowed"),
+		)
+	}
+}
+
+func (m *MessageService) resolveDefaultContact(ctx context.Context, contactID string, domainID int32) (*threadv1.Peer, error) {
+	res, err := m.contacter.SearchContact(ctx, &impb.SearchContactRequest{
+		Ids:      []string{contactID},
+		DomainId: domainID,
+		Size:     1,
+		Page:     1,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("resolve default recipient: %w", err)
+	}
+
+	contacts := res.GetContacts()
+
+	idx := slices.IndexFunc(contacts, func(c *impb.Contact) bool { return c.GetId() == contactID })
+	if idx < 0 {
+		return nil, errors.NotFound("default recipient contact not found", errors.WithID("service.message.resolve_default_contact.not_found"))
+	}
+
+	contact := contacts[idx]
+
+	return &threadv1.Peer{
+		Kind: &threadv1.Peer_ContactId{ContactId: contact.GetId()},
+		Identity: &threadv1.Identity{
+			Issuer:   contact.GetIssId(),
+			Name:     contactRealName(contact),
+			ChatName: contact.GetChatDisplayName(),
+		},
+	}, nil
+}
+
 func (m *MessageService) resolveContact(ctx context.Context, sub, iss string, via *string, domainID int32) (*threadv1.Peer, error) {
+	return m.lookupContact(ctx, sub, iss, via, domainID, true)
+}
+
+// lookupContact resolves a contact recipient. allowCreate lets an unknown recipient of an implicit
+// issuer be created on send; restricted applications pass false so a send to an unlisted
+// identity cannot mint contacts before it is denied.
+func (m *MessageService) lookupContact(ctx context.Context, sub, iss string, via *string, domainID int32, allowCreate bool) (*threadv1.Peer, error) {
 	normalize, implicit := implicitContactIssuers[iss]
 	if implicit {
 		sub = normalize(sub)
@@ -376,7 +478,7 @@ func (m *MessageService) resolveContact(ctx context.Context, sub, iss string, vi
 		return nil, err
 	}
 
-	if len(contacts) == 0 && implicit && via != nil && *via != "" {
+	if len(contacts) == 0 && allowCreate && implicit && via != nil && *via != "" {
 		contacts, err = m.createRecipient(ctx, sub, iss, *via, domainID)
 		if err != nil {
 			return nil, err
@@ -488,7 +590,7 @@ func (m *MessageService) resolveSendMetadata(ctx context.Context, toPeer shared.
 
 	egroup.Go(func() error {
 		var err error
-		to, err = m.resolveRecipient(ectx, toPeer, int32(session.GetDomainID()))
+		to, err = m.resolveSendRecipient(ectx, toPeer, session)
 		return err
 	})
 
