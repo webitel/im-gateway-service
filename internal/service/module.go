@@ -71,6 +71,7 @@ var Module = fx.Module(
 			NewThreadPreviewService,
 			fx.As(new(ThreadPreviewer)),
 		),
+		func(c *imthread.ConversationClient) ConversationLister { return NewConversationService(c) },
 		fx.Annotate(
 			NewContactSettingsService,
 			fx.As(new(ContactSettingsManager)),

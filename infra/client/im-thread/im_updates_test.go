@@ -128,3 +128,28 @@ func TestToUpdatesResponseDTO_ReactedMetadata(t *testing.T) {
 		t.Fatalf("reacted_metadata = %+v", got)
 	}
 }
+
+func TestConversationIDSurvivesUpdatesAndHistory(t *testing.T) {
+	const conv = "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+
+	updates := ToUpdatesResponseDTO(&threadv1.GetUpdatesResponse{Threads: []*threadv1.ThreadUpdates{{
+		ThreadId: "t1",
+		Messages: []*threadv1.UpdatedMessage{{Id: "m1", ConversationId: conv}, {Id: "m2"}},
+	}}})
+
+	if got := updates.Threads[0].Messages[0].ConversationID; got != conv {
+		t.Errorf("updates conversation = %q, want %q", got, conv)
+	}
+
+	if got := updates.Threads[0].Messages[1].ConversationID; got != "" {
+		t.Errorf("message outside a conversation got %q", got)
+	}
+
+	history := ToSearchHistoryResponseDTO(&threadv1.SearchMessageHistoryResponse{
+		Items: []*threadv1.HistoryMessage{{Id: "m1", ConversationId: conv}},
+	})
+
+	if got := history.Messages[0].ConversationID; got != conv {
+		t.Errorf("history conversation = %q, want %q", got, conv)
+	}
+}
