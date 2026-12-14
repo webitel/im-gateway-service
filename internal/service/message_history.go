@@ -74,7 +74,10 @@ func (s *messageHistory) Search(ctx context.Context, searchQuery *dto.SearchMess
 	searchQuery.DomainID = int32(identity.GetDomainID())
 	searchQuery.CallerID = identity.GetContactID()
 	searchQuery.SystemCall = auth.HasPermission(ctx, auth.PermissionIMReadAll)
-	searchQuery.SystemMessageAllowList = s.appConfig.ResolvePolicy(ctx, identity.GetDomainID(), identity.GetApplicationID()).ToDTO()
+	// Fail open: with the application policy unknown, system messages are not filtered.
+	if appPolicy, err := s.appConfig.ResolveAppPolicy(ctx, identity.GetDomainID(), identity.GetApplicationID()); err == nil {
+		searchQuery.SystemMessageAllowList = appPolicy.SystemMessages.ToDTO()
+	}
 
 	response, fromInternal, err := s.historyClient.Search(ctx, searchQuery)
 	if err != nil {
@@ -125,7 +128,10 @@ func (s *messageHistory) SearchMessages(ctx context.Context, query *dto.SearchMe
 
 	query.DomainID = int32(identity.GetDomainID())
 	query.CallerID = identity.GetContactID()
-	query.SystemMessageAllowList = s.appConfig.ResolvePolicy(ctx, identity.GetDomainID(), identity.GetApplicationID()).ToDTO()
+	// Fail open: with the application policy unknown, system messages are not filtered.
+	if appPolicy, err := s.appConfig.ResolveAppPolicy(ctx, identity.GetDomainID(), identity.GetApplicationID()); err == nil {
+		query.SystemMessageAllowList = appPolicy.SystemMessages.ToDTO()
+	}
 
 	response, fromInternal, err := s.historyClient.SearchMessages(ctx, query)
 	if err != nil {
@@ -174,7 +180,10 @@ func (s *messageHistory) SearchLeftThreads(ctx context.Context, query *dto.Searc
 	}
 
 	query.DomainID = int32(identity.GetDomainID())
-	query.SystemMessageAllowList = s.appConfig.ResolvePolicy(ctx, identity.GetDomainID(), identity.GetApplicationID()).ToDTO()
+	// Fail open: with the application policy unknown, system messages are not filtered.
+	if appPolicy, err := s.appConfig.ResolveAppPolicy(ctx, identity.GetDomainID(), identity.GetApplicationID()); err == nil {
+		query.SystemMessageAllowList = appPolicy.SystemMessages.ToDTO()
+	}
 
 	response, fromInternal, err := s.historyClient.SearchLeftThreads(ctx, query)
 	if err != nil {

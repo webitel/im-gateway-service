@@ -42,6 +42,7 @@ type thread struct {
 
 	threadClient  *imthread.ThreadClient
 	contactClient *imcontact.Client
+	appConfig     AppConfigProvider
 }
 
 func (t *thread) prepareCreateDirectConfig(ctx context.Context, req *gtwthread.ThreadManagementCreateRequest, session auth.Identifier) (*threadv1.ThreadManagementCreateRequest, error) {
@@ -50,7 +51,7 @@ func (t *thread) prepareCreateDirectConfig(ctx context.Context, req *gtwthread.T
 		return nil, errors.InvalidArgument("received non direct config call", errors.WithID("service.thread.prepare_create_direct_config.assert"), errors.WithValue("type", fmt.Sprintf("%T", req.GetType())))
 	}
 
-	directMember, err := t.fetchContact(ctx, directConfig.Direct.GetMember().GetSub(), directConfig.Direct.GetMember().GetIss(), int32(session.GetDomainID()))
+	directMember, err := t.fetchAllowedMember(ctx, session, directConfig.Direct.GetMember().GetSub(), directConfig.Direct.GetMember().GetIss())
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +147,7 @@ func (t *thread) AddMember(ctx context.Context, req *gtwthread.AddMemberRequest)
 	if !ok {
 		return nil, auth.IdentityNotFoundErr
 	}
-	target, err := t.fetchContact(ctx, req.GetContact().GetSub(), req.GetContact().GetIss(), int32(identity.GetDomainID()))
+	target, err := t.fetchAllowedMember(ctx, identity, req.GetContact().GetSub(), req.GetContact().GetIss())
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +195,7 @@ func (t *thread) Transfer(ctx context.Context, req *gtwthread.TransferRequest) (
 	if !ok {
 		return nil, auth.IdentityNotFoundErr
 	}
-	target, err := t.fetchContact(ctx, req.GetContact().GetSub(), req.GetContact().GetIss(), int32(identity.GetDomainID()))
+	target, err := t.fetchAllowedMember(ctx, identity, req.GetContact().GetSub(), req.GetContact().GetIss())
 	if err != nil {
 		return nil, err
 	}
@@ -244,6 +245,22 @@ func (t *thread) RemoveMember(ctx context.Context, req *gtwthread.RemoveMemberRe
 }
 
 func (t *thread) fetchContact(ctx context.Context, sub, iss string, domainID int32) (*contact.Contact, error) {
+	target, err := t.lookupContact(ctx, sub, iss, domainID)
+	if err != nil {
+		return nil, err
+	}
+	if target == nil {
+		return nil, errNoContactFound()
+	}
+	return target, nil
+}
+
+func errNoContactFound() error {
+	return errors.New("no contact found for new member")
+}
+
+// lookupContact returns nil, nil when no contact matches.
+func (t *thread) lookupContact(ctx context.Context, sub, iss string, domainID int32) (*contact.Contact, error) {
 	target, err := t.contactClient.SearchContact(ctx, &contact.SearchContactRequest{
 		Subjects: []string{sub},
 		IssId:    []string{iss},
@@ -253,9 +270,39 @@ func (t *thread) fetchContact(ctx context.Context, sub, iss string, domainID int
 		return nil, err
 	}
 	if len(target.GetContacts()) == 0 {
-		return nil, errors.New("no contact found for new member")
+		return nil, nil //nolint:nilnil // nil contact means "not found"; callers check for it
 	}
 	return target.GetContacts()[0], nil
+}
+
+// fetchAllowedMember resolves the policy before the contact so a restricted application gets the
+// same PermissionDenied for an unknown contact as for a forbidden one and cannot probe which
+// identities exist in the domain.
+func (t *thread) fetchAllowedMember(ctx context.Context, session auth.Identifier, sub, iss string) (*contact.Contact, error) {
+	domainID, err := domainIDInt32(session)
+	if err != nil {
+		return nil, err
+	}
+
+	policy, err := resolveContactPolicy(ctx, t.appConfig, session)
+	if err != nil {
+		return nil, err
+	}
+
+	member, err := t.lookupContact(ctx, sub, iss, domainID)
+	if err != nil {
+		return nil, err
+	}
+
+	if member == nil && !policy.Restricted() {
+		return nil, errNoContactFound()
+	}
+
+	if err := checkContactAllowed(policy, member.GetId()); err != nil {
+		return nil, err
+	}
+
+	return member, nil
 }
 
 func (t *thread) fetchContacts(ctx context.Context, ids []string, domainID int32) (map[string]*contact.Contact, error) {
@@ -278,11 +325,12 @@ func (t *thread) fetchContacts(ctx context.Context, ids []string, domainID int32
 	return contacts, nil
 }
 
-func NewThread(logger *slog.Logger, threadClient *imthread.ThreadClient, contactClient *imcontact.Client) *thread {
+func NewThread(logger *slog.Logger, threadClient *imthread.ThreadClient, contactClient *imcontact.Client, appConfig AppConfigProvider) *thread {
 	o := new(thread)
 	o.logger = logger
 	o.threadClient = threadClient
 	o.contactClient = contactClient
+	o.appConfig = appConfig
 	return o
 }
 
