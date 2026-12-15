@@ -6,6 +6,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"google.golang.org/grpc/codes"
@@ -584,6 +585,7 @@ func Test_toInternalThreadSort(t *testing.T) {
 		"":              "",
 		"+channel_name": "+source_name",
 		"-channel_name": "-source_name",
+		"channel_name":  "source_name",
 		"-queue_name":   "-queue_name",
 		"+updated_at":   "+updated_at",
 	}
@@ -591,6 +593,11 @@ func Test_toInternalThreadSort(t *testing.T) {
 		if got := toInternalThreadSort(in); got != want {
 			t.Errorf("toInternalThreadSort(%q) = %q, want %q", in, got, want)
 		}
+	}
+
+	plusDecodedAsSpace := strings.Replace("+channel_name", "+", " ", 1)
+	if got := toInternalThreadSort(plusDecodedAsSpace); got != "source_name" {
+		t.Errorf("toInternalThreadSort(%q) = %q, want %q", plusDecodedAsSpace, got, "source_name")
 	}
 }
 

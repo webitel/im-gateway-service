@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"google.golang.org/grpc/metadata"
 
@@ -1085,13 +1086,16 @@ func toInternalThreadFields(fields []string) []string {
 	return out
 }
 
-// toInternalThreadSort maps the gateway "±channel_name" sort key to im-thread's "±source_name".
+// toInternalThreadSort maps the gateway "channel_name" sort key, signed or not, to im-thread's "source_name".
 func toInternalThreadSort(sort string) string {
-	if len(sort) > 1 && sort[1:] == channelNameSortKey {
-		return sort[:1] + internalSourceSortBy
+	sort = strings.TrimSpace(sort)
+
+	key := strings.TrimLeft(sort, "+-")
+	if key != channelNameSortKey {
+		return sort
 	}
 
-	return sort
+	return sort[:len(sort)-len(key)] + internalSourceSortBy
 }
 
 // convertThreadQueue maps the queue through which the caller received the thread; nil stays nil.
