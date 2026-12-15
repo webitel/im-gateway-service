@@ -25,7 +25,14 @@ import (
 const (
 	XJwtPayloadHeader string = "x-jwt-payload"
 	XDeviceHeader     string = "x-webitel-device"
+
+	// schemaBotIssuer matches service.BotIssuer; a schema id alone can equal a webitel user id.
+	schemaBotIssuer = "bot"
 )
+
+type contactSearcher interface {
+	SearchContact(ctx context.Context, req *contactv1pb.SearchContactRequest) (*contactv1pb.ContactList, error)
+}
 
 var Module = fx.Module(
 	"default_auth",
@@ -98,7 +105,7 @@ func (i *Identity) GetViaPtr() *string {
 type Authorizer struct {
 	logger    *slog.Logger
 	auther    *authclient.Client
-	contacter *contactclient.Client
+	contacter contactSearcher
 }
 
 func New(logger *slog.Logger, auther *authclient.Client, contacter *contactclient.Client) (*Authorizer, error) {
@@ -233,6 +240,7 @@ func (da *Authorizer) resolveSchemaIdentity(ctx context.Context, md metadata.MD)
 	}
 
 	res, err := da.contacter.SearchContact(ctx, &contactv1pb.SearchContactRequest{
+		IssId:    []string{schemaBotIssuer},
 		Subjects: []string{sub},
 		DomainId: int32(domainID),
 		Size:     1,
