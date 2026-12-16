@@ -19,14 +19,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	FilePoliciesService_CreateFilePolicy_FullMethodName       = "/storage.FilePoliciesService/CreateFilePolicy"
-	FilePoliciesService_SearchFilePolicies_FullMethodName     = "/storage.FilePoliciesService/SearchFilePolicies"
-	FilePoliciesService_ReadFilePolicy_FullMethodName         = "/storage.FilePoliciesService/ReadFilePolicy"
-	FilePoliciesService_UpdateFilePolicy_FullMethodName       = "/storage.FilePoliciesService/UpdateFilePolicy"
-	FilePoliciesService_PatchFilePolicy_FullMethodName        = "/storage.FilePoliciesService/PatchFilePolicy"
-	FilePoliciesService_DeleteFilePolicy_FullMethodName       = "/storage.FilePoliciesService/DeleteFilePolicy"
-	FilePoliciesService_MovePositionFilePolicy_FullMethodName = "/storage.FilePoliciesService/MovePositionFilePolicy"
-	FilePoliciesService_FilePolicyApply_FullMethodName        = "/storage.FilePoliciesService/FilePolicyApply"
+	FilePoliciesService_CreateFilePolicy_FullMethodName         = "/storage.FilePoliciesService/CreateFilePolicy"
+	FilePoliciesService_SearchFilePolicies_FullMethodName       = "/storage.FilePoliciesService/SearchFilePolicies"
+	FilePoliciesService_ReadFilePolicy_FullMethodName           = "/storage.FilePoliciesService/ReadFilePolicy"
+	FilePoliciesService_UpdateFilePolicy_FullMethodName         = "/storage.FilePoliciesService/UpdateFilePolicy"
+	FilePoliciesService_PatchFilePolicy_FullMethodName          = "/storage.FilePoliciesService/PatchFilePolicy"
+	FilePoliciesService_DeleteFilePolicy_FullMethodName         = "/storage.FilePoliciesService/DeleteFilePolicy"
+	FilePoliciesService_MovePositionFilePolicy_FullMethodName   = "/storage.FilePoliciesService/MovePositionFilePolicy"
+	FilePoliciesService_FilePolicyApply_FullMethodName          = "/storage.FilePoliciesService/FilePolicyApply"
+	FilePoliciesService_SearchAllowedUploadTypes_FullMethodName = "/storage.FilePoliciesService/SearchAllowedUploadTypes"
 )
 
 // FilePoliciesServiceClient is the client API for FilePoliciesService service.
@@ -47,6 +48,9 @@ type FilePoliciesServiceClient interface {
 	DeleteFilePolicy(ctx context.Context, in *DeleteFilePolicyRequest, opts ...grpc.CallOption) (*FilePolicy, error)
 	MovePositionFilePolicy(ctx context.Context, in *MovePositionFilePolicyRequest, opts ...grpc.CallOption) (*MovePositionFilePolicyResponse, error)
 	FilePolicyApply(ctx context.Context, in *FilePolicyApplyRequest, opts ...grpc.CallOption) (*FilePolicyApplyResponse, error)
+	// Allowed upload MIME types per channel for the caller's domain, as the HTTP
+	// upload route applies them. Needs a session only: no files_policy scope.
+	SearchAllowedUploadTypes(ctx context.Context, in *SearchAllowedUploadTypesRequest, opts ...grpc.CallOption) (*ListAllowedUploadTypes, error)
 }
 
 type filePoliciesServiceClient struct {
@@ -137,6 +141,16 @@ func (c *filePoliciesServiceClient) FilePolicyApply(ctx context.Context, in *Fil
 	return out, nil
 }
 
+func (c *filePoliciesServiceClient) SearchAllowedUploadTypes(ctx context.Context, in *SearchAllowedUploadTypesRequest, opts ...grpc.CallOption) (*ListAllowedUploadTypes, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAllowedUploadTypes)
+	err := c.cc.Invoke(ctx, FilePoliciesService_SearchAllowedUploadTypes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // FilePoliciesServiceServer is the server API for FilePoliciesService service.
 // All implementations must embed UnimplementedFilePoliciesServiceServer
 // for forward compatibility.
@@ -155,6 +169,9 @@ type FilePoliciesServiceServer interface {
 	DeleteFilePolicy(context.Context, *DeleteFilePolicyRequest) (*FilePolicy, error)
 	MovePositionFilePolicy(context.Context, *MovePositionFilePolicyRequest) (*MovePositionFilePolicyResponse, error)
 	FilePolicyApply(context.Context, *FilePolicyApplyRequest) (*FilePolicyApplyResponse, error)
+	// Allowed upload MIME types per channel for the caller's domain, as the HTTP
+	// upload route applies them. Needs a session only: no files_policy scope.
+	SearchAllowedUploadTypes(context.Context, *SearchAllowedUploadTypesRequest) (*ListAllowedUploadTypes, error)
 	mustEmbedUnimplementedFilePoliciesServiceServer()
 }
 
@@ -188,6 +205,9 @@ func (UnimplementedFilePoliciesServiceServer) MovePositionFilePolicy(context.Con
 }
 func (UnimplementedFilePoliciesServiceServer) FilePolicyApply(context.Context, *FilePolicyApplyRequest) (*FilePolicyApplyResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method FilePolicyApply not implemented")
+}
+func (UnimplementedFilePoliciesServiceServer) SearchAllowedUploadTypes(context.Context, *SearchAllowedUploadTypesRequest) (*ListAllowedUploadTypes, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SearchAllowedUploadTypes not implemented")
 }
 func (UnimplementedFilePoliciesServiceServer) mustEmbedUnimplementedFilePoliciesServiceServer() {}
 func (UnimplementedFilePoliciesServiceServer) testEmbeddedByValue()                             {}
@@ -354,6 +374,24 @@ func _FilePoliciesService_FilePolicyApply_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FilePoliciesService_SearchAllowedUploadTypes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchAllowedUploadTypesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FilePoliciesServiceServer).SearchAllowedUploadTypes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FilePoliciesService_SearchAllowedUploadTypes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FilePoliciesServiceServer).SearchAllowedUploadTypes(ctx, req.(*SearchAllowedUploadTypesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // FilePoliciesService_ServiceDesc is the grpc.ServiceDesc for FilePoliciesService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -392,6 +430,10 @@ var FilePoliciesService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "FilePolicyApply",
 			Handler:    _FilePoliciesService_FilePolicyApply_Handler,
+		},
+		{
+			MethodName: "SearchAllowedUploadTypes",
+			Handler:    _FilePoliciesService_SearchAllowedUploadTypes_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
