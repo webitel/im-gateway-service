@@ -650,6 +650,7 @@ func newSearchRequest(searchQuery *gtwthread.ThreadSearchRequest, identity auth.
 		Cursor:       threadSearchCursorToInternal(searchQuery.GetCursor()),
 		Kinds:        gtwThreadKindToInternal(searchQuery.GetTypes()),
 		Unread:       searchQuery.GetUnread(),
+		Queued:       searchQuery.GetQueued(),
 		Tags:         searchQuery.GetTags(),
 		ExcludeTags:  searchQuery.GetExcludeTags(),
 		SystemCall:   &systemCall,
