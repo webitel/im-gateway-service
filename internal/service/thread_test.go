@@ -569,6 +569,7 @@ func Test_toInternalThreadFields(t *testing.T) {
 		{name: "nil stays nil", fields: nil, want: nil},
 		{name: "no channel is unchanged", fields: []string{"id", "members"}, want: []string{"id", "members"}},
 		{name: "channel becomes source", fields: []string{"id", "channel"}, want: []string{"id", "source"}},
+		{name: "name is stripped", fields: []string{"id", "name", "channel"}, want: []string{"id", "source"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -585,6 +586,9 @@ func Test_toInternalThreadSort(t *testing.T) {
 		"+channel_name": "+source_name",
 		"-channel_name": "-source_name",
 		"-queue_name":   "-queue_name",
+		"+name":         "+counterpart_name",
+		"-name":         "-counterpart_name",
+		"-joined_at":    "-joined_at",
 		"+updated_at":   "+updated_at",
 	}
 	for in, want := range tests {
@@ -998,5 +1002,58 @@ func Test_checkContactAllowed(t *testing.T) {
 				t.Fatalf("denial message %q differs from the uniform one", err.Error())
 			}
 		})
+	}
+}
+
+func Test_newSearchRequest_qScope(t *testing.T) {
+	identity := readCallerIdentity{contactID: "c1"}
+
+	got, err := newSearchRequest(&gtwthread.ThreadSearchRequest{
+		QScope: gtwthread.ThreadSearchQueryScope_THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS,
+	}, identity, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.GetQScope() != threadv1.ThreadSearchQueryScope_THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS {
+		t.Errorf("QScope = %v, want COUNTERPARTS", got.GetQScope())
+	}
+
+	got, err = newSearchRequest(&gtwthread.ThreadSearchRequest{}, identity, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.GetQScope() != threadv1.ThreadSearchQueryScope_THREAD_SEARCH_QUERY_SCOPE_ALL {
+		t.Errorf("default QScope = %v, want ALL", got.GetQScope())
+	}
+}
+
+func Test_convertToThread_joinedAtAndLastContentMsg(t *testing.T) {
+	thr := &threadv1.Thread{
+		Id:             "t1",
+		JoinedAt:       1234,
+		Members:        []*threadv1.ThreadMember{{ContactId: "c1"}, {ContactId: "c2"}},
+		LastMsg:        &threadv1.HistoryMessage{Id: "sys", SenderId: "c1"},
+		LastContentMsg: &threadv1.HistoryMessage{Id: "m1", SenderId: "c2", Body: "hi"},
+	}
+
+	ids := (&thread{}).collectUniqueContactsFromThread([]*threadv1.Thread{{LastContentMsg: thr.LastContentMsg}})
+	if !slices.Contains(ids, "c2") {
+		t.Errorf("collectUniqueContactsFromThread() = %v, want c2", ids)
+	}
+
+	got := convertToThread("", thr, nil)
+	if got.GetJoinedAt() != 1234 {
+		t.Errorf("JoinedAt = %d, want 1234", got.GetJoinedAt())
+	}
+
+	lcm := got.GetLastContentMsg()
+	if lcm.GetId() != "m1" || lcm.GetBody() != "hi" {
+		t.Fatalf("LastContentMsg = %v", lcm)
+	}
+
+	if lcm.GetSender() == nil || got.GetLastMsg().GetId() != "sys" {
+		t.Errorf("sender/last_msg wrong: %v / %v", lcm.GetSender(), got.GetLastMsg())
 	}
 }
