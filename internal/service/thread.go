@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"google.golang.org/grpc/metadata"
 
@@ -649,6 +650,7 @@ func newSearchRequest(searchQuery *gtwthread.ThreadSearchRequest, identity auth.
 		Cursor:       threadSearchCursorToInternal(searchQuery.GetCursor()),
 		Kinds:        gtwThreadKindToInternal(searchQuery.GetTypes()),
 		Unread:       searchQuery.GetUnread(),
+		Queued:       searchQuery.GetQueued(),
 		Tags:         searchQuery.GetTags(),
 		ExcludeTags:  searchQuery.GetExcludeTags(),
 		QScope:       threadv1.ThreadSearchQueryScope(searchQuery.GetQScope()),
@@ -1109,13 +1111,14 @@ func toInternalThreadFields(fields []string) []string {
 	return out
 }
 
-// toInternalThreadSort maps the gateway "±channel_name" sort key to im-thread's "±source_name"
-// and "±name" to "±counterpart_name"; other keys (incl. "±joined_at") pass through.
+// toInternalThreadSort maps the gateway "channel_name" sort key to im-thread's "source_name" and
+// "name" to "counterpart_name", signed or not (an unsigned key stays unsigned); other keys
+// (incl. "joined_at") pass through.
 func toInternalThreadSort(sort string) string {
-	prefix, key := "", sort
-	if sort != "" && (sort[0] == '+' || sort[0] == '-') {
-		prefix, key = sort[:1], sort[1:]
-	}
+	sort = strings.TrimSpace(sort)
+
+	key := strings.TrimLeft(sort, "+-")
+	prefix := sort[:len(sort)-len(key)]
 
 	switch key {
 	case channelNameSortKey:
@@ -1124,10 +1127,6 @@ func toInternalThreadSort(sort string) string {
 		key = internalCounterpartSort
 	default:
 		return sort
-	}
-
-	if prefix == "" {
-		prefix = "+" // unprefixed means ascending
 	}
 
 	return prefix + key
