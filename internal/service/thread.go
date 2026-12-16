@@ -653,6 +653,7 @@ func newSearchRequest(searchQuery *gtwthread.ThreadSearchRequest, identity auth.
 		Queued:       searchQuery.GetQueued(),
 		Tags:         searchQuery.GetTags(),
 		ExcludeTags:  searchQuery.GetExcludeTags(),
+		QScope:       threadv1.ThreadSearchQueryScope(searchQuery.GetQScope()),
 		SystemCall:   &systemCall,
 	}, nil
 }
@@ -955,6 +956,10 @@ func (t *thread) collectUniqueContactsFromThread(threads []*threadv1.Thread) []s
 			}
 		}
 
+		if senderID := thr.GetLastContentMsg().GetSenderId(); senderID != "" {
+			uniqueMap[senderID] = struct{}{}
+		}
+
 		for _, v := range thr.GetVariables().GetVariables() {
 			setBy := v.GetSetBy()
 			if setBy == "" {
@@ -973,6 +978,7 @@ func convertToThread(readerIss string, thr *threadv1.Thread, contactData map[str
 		members               = make([]*gtwthread.ThreadMember, 0, len(thr.GetMembers()))
 		findLastMessageSender = thr.GetLastMsg() != nil
 		lastMessageSender     *gtwthread.ThreadMember
+		lastContentSenderID   = thr.GetLastContentMsg().GetSenderId()
 		membersByContact      = make(map[string]*gtwthread.ThreadMember, len(thr.GetMembers()))
 	)
 	for _, toConvert := range thr.GetMembers() {
@@ -1014,6 +1020,11 @@ func convertToThread(readerIss string, thr *threadv1.Thread, contactData map[str
 		}
 	}
 
+	lastContentMsg := convertToMessage(thr.GetLastContentMsg(), membersByContact[lastContentSenderID])
+	if lastContentMsg != nil {
+		lastContentMsg.Failures = convertDeliveryFailures(readerIss, thr.GetLastContentMsg().GetFailures(), membersByContact, contactData)
+	}
+
 	lastMsg := convertToMessage(thr.GetLastMsg(), lastMessageSender)
 	if lastMsg != nil {
 		lastMsg.Failures = convertDeliveryFailures(readerIss, thr.GetLastMsg().GetFailures(), membersByContact, contactData)
@@ -1028,6 +1039,7 @@ func convertToThread(readerIss string, thr *threadv1.Thread, contactData map[str
 		UpdatedAt:   thr.GetUpdatedAt(),
 		Description: thr.GetDescription(),
 		LastMsg:     lastMsg,
+		JoinedAt:    thr.GetJoinedAt(),
 		Members:     members,
 		Variables:   threadVars,
 		UnreadCount: thr.GetUnreadCount(),
@@ -1037,6 +1049,8 @@ func convertToThread(readerIss string, thr *threadv1.Thread, contactData map[str
 		CrmContactId: thr.GetCrmContactId(),
 		Tags:         convertThreadTags(thr.GetTags()),
 		Queue:        convertThreadQueue(thr.GetQueue()),
+
+		LastContentMsg: lastContentMsg,
 	}
 }
 
@@ -1068,35 +1082,54 @@ const (
 	channelNameSortKey   = "channel_name"
 	internalSourceField  = "source"
 	internalSourceSortBy = "source_name"
+
+	// "name" is a sort key only (counterpart display name); it is not a Thread field.
+	nameField               = "name"
+	nameSortKey             = "name"
+	internalCounterpartSort = "counterpart_name"
 )
 
 // toInternalThreadFields renames the gateway "channel" field to im-thread's "source",
 // which carries the gate the channel is resolved from.
 func toInternalThreadFields(fields []string) []string {
-	if !slices.Contains(fields, channelField) {
+	if !slices.Contains(fields, channelField) && !slices.Contains(fields, nameField) {
 		return fields
 	}
 
-	out := slices.Clone(fields)
-	for i, f := range out {
-		if f == channelField {
-			out[i] = internalSourceField
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		switch f {
+		case nameField:
+			continue
+		case channelField:
+			f = internalSourceField
 		}
+
+		out = append(out, f)
 	}
 
 	return out
 }
 
-// toInternalThreadSort maps the gateway "channel_name" sort key, signed or not, to im-thread's "source_name".
+// toInternalThreadSort maps the gateway "channel_name" sort key to im-thread's "source_name" and
+// "name" to "counterpart_name", signed or not (an unsigned key stays unsigned); other keys
+// (incl. "joined_at") pass through.
 func toInternalThreadSort(sort string) string {
 	sort = strings.TrimSpace(sort)
 
 	key := strings.TrimLeft(sort, "+-")
-	if key != channelNameSortKey {
+	prefix := sort[:len(sort)-len(key)]
+
+	switch key {
+	case channelNameSortKey:
+		key = internalSourceSortBy
+	case nameSortKey:
+		key = internalCounterpartSort
+	default:
 		return sort
 	}
 
-	return sort[:len(sort)-len(key)] + internalSourceSortBy
+	return prefix + key
 }
 
 // convertThreadQueue maps the queue through which the caller received the thread; nil stays nil.
