@@ -1047,7 +1047,7 @@ func Test_convertToThread_joinedAtAndLastContentMsg(t *testing.T) {
 		LastContentMsg: &threadv1.HistoryMessage{Id: "m1", SenderId: "c2", Body: "hi"},
 	}
 
-	ids := (&thread{}).collectUniqueContactsFromThread([]*threadv1.Thread{{LastContentMsg: thr.LastContentMsg}})
+	ids := (&thread{}).collectUniqueContactsFromThread([]*threadv1.Thread{{LastContentMsg: thr.GetLastContentMsg()}})
 	if !slices.Contains(ids, "c2") {
 		t.Errorf("collectUniqueContactsFromThread() = %v, want c2", ids)
 	}
