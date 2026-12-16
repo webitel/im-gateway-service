@@ -1019,6 +1019,9 @@ func convertToThread(readerIss string, thr *threadv1.Thread, contactData map[str
 	}
 
 	lastContentMsg := convertToMessage(thr.GetLastContentMsg(), membersByContact[lastContentSenderID])
+	if lastContentMsg != nil {
+		lastContentMsg.Failures = convertDeliveryFailures(readerIss, thr.GetLastContentMsg().GetFailures(), membersByContact, contactData)
+	}
 
 	lastMsg := convertToMessage(thr.GetLastMsg(), lastMessageSender)
 	if lastMsg != nil {
@@ -1109,16 +1112,25 @@ func toInternalThreadFields(fields []string) []string {
 // toInternalThreadSort maps the gateway "±channel_name" sort key to im-thread's "±source_name"
 // and "±name" to "±counterpart_name"; other keys (incl. "±joined_at") pass through.
 func toInternalThreadSort(sort string) string {
-	if len(sort) > 1 {
-		switch sort[1:] {
-		case channelNameSortKey:
-			return sort[:1] + internalSourceSortBy
-		case nameSortKey:
-			return sort[:1] + internalCounterpartSort
-		}
+	prefix, key := "", sort
+	if sort != "" && (sort[0] == '+' || sort[0] == '-') {
+		prefix, key = sort[:1], sort[1:]
 	}
 
-	return sort
+	switch key {
+	case channelNameSortKey:
+		key = internalSourceSortBy
+	case nameSortKey:
+		key = internalCounterpartSort
+	default:
+		return sort
+	}
+
+	if prefix == "" {
+		prefix = "+" // unprefixed means ascending
+	}
+
+	return prefix + key
 }
 
 // convertThreadQueue maps the queue through which the caller received the thread; nil stays nil.

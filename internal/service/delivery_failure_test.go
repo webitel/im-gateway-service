@@ -58,3 +58,19 @@ func TestConvertToThread_LastMessageFailures(t *testing.T) {
 		t.Errorf("departed failure = %+v", got[1])
 	}
 }
+
+func TestConvertToThread_LastContentMessageFailures(t *testing.T) {
+	thr := &threadv1.Thread{
+		Id:      "t1",
+		Members: []*threadv1.ThreadMember{{Id: "m1", ContactId: "c1"}},
+		LastContentMsg: &threadv1.HistoryMessage{Id: "msg", Failures: []*threadv1.DeliveryFailure{
+			{MemberId: "c1", Error: &threadv1.DeliveryError{Code: "403"}},
+		}},
+	}
+	contacts := map[string]*contactv1.Contact{"c1": {Id: "c1", Name: "Ivan"}}
+
+	got := convertToThread("", thr, contacts).GetLastContentMsg().GetFailures()
+	if len(got) != 1 || got[0].GetMember().GetId() != "m1" || got[0].GetError().GetCode() != "403" {
+		t.Errorf("failures = %+v", got)
+	}
+}

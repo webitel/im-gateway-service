@@ -590,6 +590,9 @@ func Test_toInternalThreadSort(t *testing.T) {
 		"-name":         "-counterpart_name",
 		"-joined_at":    "-joined_at",
 		"+updated_at":   "+updated_at",
+		"name":          "+counterpart_name",
+		"channel_name":  "+source_name",
+		"joined_at":     "joined_at",
 	}
 	for in, want := range tests {
 		if got := toInternalThreadSort(in); got != want {
