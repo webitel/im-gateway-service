@@ -116,6 +116,9 @@ func ParsePUSHSubscription(in *impb.PUSHSubscription) *dto.PUSHSubscription {
 	case *impb.PUSHSubscription_Apn:
 		res.Provider = "apns"
 		res.Token = t.Apn
+	case *impb.PUSHSubscription_WebProxyToken:
+		res.Provider = "web_proxy"
+		res.Token = t.WebProxyToken
 	case *impb.PUSHSubscription_Web:
 		res.Provider = "web"
 
