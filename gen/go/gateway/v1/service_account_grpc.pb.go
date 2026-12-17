@@ -25,6 +25,7 @@ const (
 	Account_Logout_FullMethodName                   = "/webitel.im.api.gateway.v1.Account/Logout"
 	Account_RegisterDevice_FullMethodName           = "/webitel.im.api.gateway.v1.Account/RegisterDevice"
 	Account_UnregisterDevice_FullMethodName         = "/webitel.im.api.gateway.v1.Account/UnregisterDevice"
+	Account_GetWebPushKey_FullMethodName            = "/webitel.im.api.gateway.v1.Account/GetWebPushKey"
 	Account_AccountGetAuthorizations_FullMethodName = "/webitel.im.api.gateway.v1.Account/AccountGetAuthorizations"
 )
 
@@ -52,6 +53,8 @@ type AccountClient interface {
 	RegisterDevice(ctx context.Context, in *RegisterDeviceRequest, opts ...grpc.CallOption) (*RegisterDeviceResponse, error)
 	// Deletes a device by its token, stops sending PUSH-notifications to it.
 	UnregisterDevice(ctx context.Context, in *UnregisterDeviceRequest, opts ...grpc.CallOption) (*UnregisterDeviceResponse, error)
+	// Public VAPID key of the caller's application for direct web push.
+	GetWebPushKey(ctx context.Context, in *GetWebPushKeyRequest, opts ...grpc.CallOption) (*GetWebPushKeyResponse, error)
 	// Returns a paginated list of active authorizations (sessions) for the speicfied account,
 	// filtered by provided criteria.
 	AccountGetAuthorizations(ctx context.Context, in *AccountGetAuthorizationsRequest, opts ...grpc.CallOption) (*AccountGetAuthorizationsResponse, error)
@@ -125,6 +128,16 @@ func (c *accountClient) UnregisterDevice(ctx context.Context, in *UnregisterDevi
 	return out, nil
 }
 
+func (c *accountClient) GetWebPushKey(ctx context.Context, in *GetWebPushKeyRequest, opts ...grpc.CallOption) (*GetWebPushKeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetWebPushKeyResponse)
+	err := c.cc.Invoke(ctx, Account_GetWebPushKey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *accountClient) AccountGetAuthorizations(ctx context.Context, in *AccountGetAuthorizationsRequest, opts ...grpc.CallOption) (*AccountGetAuthorizationsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AccountGetAuthorizationsResponse)
@@ -159,6 +172,8 @@ type AccountServer interface {
 	RegisterDevice(context.Context, *RegisterDeviceRequest) (*RegisterDeviceResponse, error)
 	// Deletes a device by its token, stops sending PUSH-notifications to it.
 	UnregisterDevice(context.Context, *UnregisterDeviceRequest) (*UnregisterDeviceResponse, error)
+	// Public VAPID key of the caller's application for direct web push.
+	GetWebPushKey(context.Context, *GetWebPushKeyRequest) (*GetWebPushKeyResponse, error)
 	// Returns a paginated list of active authorizations (sessions) for the speicfied account,
 	// filtered by provided criteria.
 	AccountGetAuthorizations(context.Context, *AccountGetAuthorizationsRequest) (*AccountGetAuthorizationsResponse, error)
@@ -189,6 +204,9 @@ func (UnimplementedAccountServer) RegisterDevice(context.Context, *RegisterDevic
 }
 func (UnimplementedAccountServer) UnregisterDevice(context.Context, *UnregisterDeviceRequest) (*UnregisterDeviceResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UnregisterDevice not implemented")
+}
+func (UnimplementedAccountServer) GetWebPushKey(context.Context, *GetWebPushKeyRequest) (*GetWebPushKeyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetWebPushKey not implemented")
 }
 func (UnimplementedAccountServer) AccountGetAuthorizations(context.Context, *AccountGetAuthorizationsRequest) (*AccountGetAuthorizationsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AccountGetAuthorizations not implemented")
@@ -322,6 +340,24 @@ func _Account_UnregisterDevice_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Account_GetWebPushKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetWebPushKeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountServer).GetWebPushKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Account_GetWebPushKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountServer).GetWebPushKey(ctx, req.(*GetWebPushKeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Account_AccountGetAuthorizations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AccountGetAuthorizationsRequest)
 	if err := dec(in); err != nil {
@@ -370,6 +406,10 @@ var Account_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UnregisterDevice",
 			Handler:    _Account_UnregisterDevice_Handler,
+		},
+		{
+			MethodName: "GetWebPushKey",
+			Handler:    _Account_GetWebPushKey_Handler,
 		},
 		{
 			MethodName: "AccountGetAuthorizations",
