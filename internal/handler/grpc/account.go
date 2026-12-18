@@ -156,3 +156,12 @@ func NewAccountService(logger *slog.Logger, accounter service.Accounter) *Accoun
 		outMapper: &generated.AccountToPbMapperImpl{},
 	}
 }
+
+func (a *AccountService) GetWebPushKey(ctx context.Context, _ *impb.GetWebPushKeyRequest) (*impb.GetWebPushKeyResponse, error) {
+	md, ok := metadata.FromIncomingContext(ctx)
+	if !ok {
+		return nil, errors.Forbidden("get web push key failed, headers required")
+	}
+
+	return a.accounter.GetWebPushKey(ctx, md)
+}
