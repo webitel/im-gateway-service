@@ -114,6 +114,8 @@ func ToPbPUSHSubscription(in *dto.PUSHSubscription) *authv1.PUSHSubscription {
 		res.Token = &authv1.PUSHSubscription_Fcm{Fcm: in.Token}
 	case "apns":
 		res.Token = &authv1.PUSHSubscription_Apn{Apn: in.Token}
+	case "web_proxy":
+		res.Token = &authv1.PUSHSubscription_WebProxyToken{WebProxyToken: in.Token}
 	case "web":
 		webSub := &authv1.WebPushSubscription{
 			Endpoint: in.Token,
