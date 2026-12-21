@@ -79,6 +79,7 @@ func (i permissionTestIdentity) GetViaType() string       { return "" }
 func (i permissionTestIdentity) HasPermission(id string) bool {
 	return slices.Contains(i.permissions, id)
 }
+func (i permissionTestIdentity) IsInternalUser() bool { return false }
 
 func TestHasPermission(t *testing.T) {
 	tests := []struct {

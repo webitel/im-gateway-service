@@ -28,6 +28,7 @@ const (
 
 	// schemaBotIssuer matches service.BotIssuer; a schema id alone can equal a webitel user id.
 	schemaBotIssuer = "bot"
+	internalUserIss = "webitel"
 )
 
 type contactSearcher interface {
@@ -60,6 +61,10 @@ type Identity struct {
 	AppID     string
 
 	Permissions []string
+}
+
+func (i *Identity) IsInternalUser() bool {
+	return i.Issuer == internalUserIss
 }
 
 func (i *Identity) HasPermission(id string) bool {
