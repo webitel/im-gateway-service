@@ -292,6 +292,8 @@ func (da *Authorizer) resolveUserIdentity(ctx context.Context) (context.Context,
 		return ctx, nil, errors.Forbidden("metadata required for user identity resolve")
 	}
 
+	md.Delete(XJwtPayloadHeader)
+
 	var responseHeader metadata.MD
 
 	auth, err := da.auther.Inspect(metadata.NewOutgoingContext(ctx, md), grpc.Header(&responseHeader))
