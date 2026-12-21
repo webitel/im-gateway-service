@@ -133,7 +133,7 @@ func TestContactService_Locate_ContactPolicy(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, backend := newPolicyContactService(tt.app)
 
-			_, err := svc.Locate(identityCtx(tt.appID), &contactv1.LocateContactRequest{Id: tt.id})
+			_, err := svc.Locate(identityCtx(tt.appID), tt.id)
 			if got := errors.Code(err); got != tt.wantCode {
 				t.Fatalf("code = %v, want %v (err: %v)", got, tt.wantCode, err)
 			}

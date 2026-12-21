@@ -45,6 +45,10 @@ func (m *BotService) CreateBot(ctx context.Context, in *dto.CreateBotRequest) (*
 		return nil, auth.IdentityNotFoundErr
 	}
 
+	if !auth.HasPermission(ctx, auth.PermissionCreate) {
+		return nil, errors.Forbidden("user has no permission to create bots", errors.WithID("service.bot.create.permission"))
+	}
+
 	resp, err := m.contactClient.CreateContact(ctx, &contactv1.CreateContactRequest{
 		IssId:    BotIssuer,
 		Type:     BotContactType,
@@ -68,7 +72,28 @@ func (m *BotService) UpdateBot(ctx context.Context, in *dto.UpdateBotRequest) (*
 		return nil, auth.IdentityNotFoundErr
 	}
 
+	if !auth.HasPermission(ctx, auth.PermissionUpdate) {
+		return nil, errors.Forbidden("user has no permission to update bots", errors.WithID("service.bot.update.permission"))
+	}
+
+	onlyBots := true
+
+	bot, err := m.contactClient.SearchContact(ctx, &contactv1.SearchContactRequest{
+		DomainId: int32(identity.GetDomainID()),
+		Ids:      []string{in.ID},
+		OnlyBots: &onlyBots,
+		Size:     1,
+	})
+	if err != nil {
+		return nil, errors.Internal("bot check", errors.WithCause(err), errors.WithID("service.bot.update.bot_check"))
+	}
+
+	if len(bot.GetContacts()) == 0 {
+		return nil, errors.NotFound("bot for update not exists", errors.WithID("service.bot.update.not_found"))
+	}
+
 	resp, err := m.contactClient.PatchContact(ctx, &contactv1.PatchContactRequest{
+		Id:       in.ID,
 		Name:     in.Name,
 		Username: in.Username,
 		Metadata: in.Metadata,
@@ -89,6 +114,10 @@ func (m *BotService) DeleteBot(ctx context.Context, in *dto.DeleteBotRequest) (*
 	identity, ok := auth.GetIdentityFromContext(ctx)
 	if !ok {
 		return nil, auth.IdentityNotFoundErr
+	}
+
+	if !auth.HasPermission(ctx, auth.PermissionDelete) {
+		return nil, errors.Forbidden("user has no permission to delete bots", errors.WithID("service.bot.delete.permission"))
 	}
 
 	onlyBots := true
