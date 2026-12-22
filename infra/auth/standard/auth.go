@@ -20,6 +20,7 @@ import (
 	interfaces "github.com/webitel/im-gateway-service/infra/auth"
 	authclient "github.com/webitel/im-gateway-service/infra/client/im-auth"
 	contactclient "github.com/webitel/im-gateway-service/infra/client/im-contact"
+	"github.com/webitel/im-gateway-service/internal/service/dto"
 )
 
 const (
@@ -29,6 +30,10 @@ const (
 	// schemaBotIssuer matches service.BotIssuer; a schema id alone can equal a webitel user id.
 	schemaBotIssuer = "bot"
 )
+
+type identityInspector interface {
+	Inspect(ctx context.Context, opts ...grpc.CallOption) (*dto.Authorization, error)
+}
 
 type contactSearcher interface {
 	SearchContact(ctx context.Context, req *contactv1pb.SearchContactRequest) (*contactv1pb.ContactList, error)
@@ -113,7 +118,7 @@ func (i *Identity) GetViaType() string {
 
 type Authorizer struct {
 	logger    *slog.Logger
-	auther    *authclient.Client
+	auther    identityInspector
 	contacter contactSearcher
 }
 
@@ -293,6 +298,7 @@ func (da *Authorizer) resolveUserIdentity(ctx context.Context) (context.Context,
 	}
 
 	md.Delete(XJwtPayloadHeader)
+	ctx = metadata.NewIncomingContext(ctx, md)
 
 	var responseHeader metadata.MD
 
