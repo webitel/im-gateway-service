@@ -368,6 +368,7 @@ func (s *MediaService) startStorageStream(ctx context.Context, sess *uploadSessi
 				DomainId: identity.GetDomainID(),
 				Name:     sess.name,
 				MimeType: mimeType,
+				Uuid:     identity.GetContactID(),
 				// Providers that need a preview (e.g. Viber BM video) read the
 				// storage-generated thumbnail and duration instead of probing.
 				GenerateThumbnail: hasPreview(mimeType),
