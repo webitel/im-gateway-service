@@ -103,7 +103,11 @@ func (s *AccountService) Token(ctx context.Context, request *dto.TokenRequest) (
 		return nil, errors.New("headers required for token")
 	}
 
-	outCtx := metadata.NewOutgoingContext(ctx, withForwardedUserAgent(request.Headers))
+	// Token is not covered by the auth interceptor, which drops this header for other methods.
+	headers := request.Headers.Copy()
+	headers.Delete(xJwtPayloadHeader)
+
+	outCtx := metadata.NewOutgoingContext(ctx, withForwardedUserAgent(headers))
 
 	auth, err := s.client.Token(outCtx, request)
 	if err != nil {
