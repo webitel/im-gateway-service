@@ -445,6 +445,7 @@ func (i readCallerIdentity) GetViaPtr() *string        { return nil }
 func (i readCallerIdentity) GetViaName() string        { return "" }
 func (i readCallerIdentity) GetViaType() string        { return "" }
 func (i readCallerIdentity) HasPermission(string) bool { return false }
+func (i readCallerIdentity) IsInternalUser() bool      { return false }
 
 func Test_readCallerID(t *testing.T) {
 	identity := readCallerIdentity{contactID: "contact-1"}

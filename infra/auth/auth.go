@@ -76,6 +76,7 @@ type Identifier interface {
 	GetViaName() string
 	GetViaType() string
 	HasPermission(id string) bool
+	IsInternalUser() bool
 }
 
 func GetIdentityFromContext(ctx context.Context) (Identifier, bool) {

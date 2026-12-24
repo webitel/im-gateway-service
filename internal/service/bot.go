@@ -45,6 +45,13 @@ func (m *BotService) CreateBot(ctx context.Context, in *dto.CreateBotRequest) (*
 		return nil, auth.IdentityNotFoundErr
 	}
 
+	if !identity.IsInternalUser() {
+		return nil, errors.Forbidden(
+			"external users are not allowed to create bots",
+			errors.WithID("service.bot.create.user_external"),
+		)
+	}
+
 	resp, err := m.contactClient.CreateContact(ctx, &contactv1.CreateContactRequest{
 		IssId:    BotIssuer,
 		Type:     BotContactType,
@@ -68,6 +75,13 @@ func (m *BotService) UpdateBot(ctx context.Context, in *dto.UpdateBotRequest) (*
 		return nil, auth.IdentityNotFoundErr
 	}
 
+	if !identity.IsInternalUser() {
+		return nil, errors.Forbidden(
+			"external users are not allowed to update bots",
+			errors.WithID("service.bot.update.user_external"),
+		)
+	}
+
 	resp, err := m.contactClient.PatchContact(ctx, &contactv1.PatchContactRequest{
 		Name:     in.Name,
 		Username: in.Username,
@@ -89,6 +103,13 @@ func (m *BotService) DeleteBot(ctx context.Context, in *dto.DeleteBotRequest) (*
 	identity, ok := auth.GetIdentityFromContext(ctx)
 	if !ok {
 		return nil, auth.IdentityNotFoundErr
+	}
+
+	if !identity.IsInternalUser() {
+		return nil, errors.Forbidden(
+			"external users are not allowed to delete bots",
+			errors.WithID("service.bot.delete.user_external"),
+		)
 	}
 
 	onlyBots := true

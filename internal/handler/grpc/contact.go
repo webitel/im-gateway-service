@@ -121,10 +121,7 @@ func mapContactsToGatewayResponseProto(internal *contactservice.ContactList) *im
 }
 
 func (c *ContactService) Locate(ctx context.Context, req *impb.LocateConatctRequest) (*impb.LocateContactResponse, error) {
-	response, err := c.contacter.Locate(ctx, &contactservice.LocateContactRequest{
-		Id:       req.GetId(),
-		DomainId: req.GetDomainId(),
-	})
+	response, err := c.contacter.Locate(ctx, req.GetId())
 	if err != nil {
 		return nil, err
 	}
