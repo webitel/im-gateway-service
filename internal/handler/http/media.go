@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -34,8 +35,7 @@ func (h *Handler) downloadFile(w http.ResponseWriter, r *http.Request) {
 	}
 	defer result.Body.Close()
 
-	w.Header().Set("Content-Type", result.Metadata.MimeType)
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, result.Metadata.Name))
+	setFileHeaders(w, result.Metadata, true)
 
 	if result.Metadata.Size > 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(result.Metadata.Size, 10))
@@ -85,7 +85,7 @@ func (h *Handler) streamFile(w http.ResponseWriter, r *http.Request) {
 	}
 	defer result.Body.Close()
 
-	w.Header().Set("Content-Type", result.Metadata.MimeType)
+	setFileHeaders(w, result.Metadata, false)
 	w.Header().Set("Accept-Ranges", "bytes")
 
 	if isRangeRequest {
@@ -124,6 +124,59 @@ func (h *Handler) streamFile(w http.ResponseWriter, r *http.Request) {
 	if _, err := io.Copy(w, result.Body); err != nil {
 		h.logCopyError(r, err)
 	}
+}
+
+// setFileHeaders describes a stored file so that a browser never renders it
+// as a page of this origin: the type is never sniffed, and anything but plain
+// media is sent as a download.
+func setFileHeaders(w http.ResponseWriter, meta *dto.FileMetadata, download bool) {
+	mimeType := meta.MimeType
+	if mimeType == "" {
+		mimeType = fallbackMimeType
+	}
+
+	w.Header().Set("Content-Type", mimeType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+
+	if download || !inlineSafe(mimeType) {
+		w.Header().Set("Content-Disposition", attachmentDisposition(meta.Name))
+	}
+}
+
+const fallbackMimeType = "application/octet-stream"
+
+func attachmentDisposition(name string) string {
+	if v := mime.FormatMediaType("attachment", map[string]string{"filename": name}); v != "" {
+		return v
+	}
+
+	return "attachment"
+}
+
+var inlineMimeTypes = map[string]bool{
+	"image/png":       true,
+	"image/jpeg":      true,
+	"image/gif":       true,
+	"image/webp":      true,
+	"image/bmp":       true,
+	"image/avif":      true,
+	"image/heic":      true,
+	"image/heif":      true,
+	"application/pdf": true,
+	"text/plain":      true,
+}
+
+func inlineSafe(mimeType string) bool {
+	mediaType, _, err := mime.ParseMediaType(mimeType)
+	if err != nil {
+		return false
+	}
+
+	if strings.HasPrefix(mediaType, "audio/") || strings.HasPrefix(mediaType, "video/") {
+		return true
+	}
+
+	return inlineMimeTypes[mediaType]
 }
 
 // createUploadSession establish session to upload file

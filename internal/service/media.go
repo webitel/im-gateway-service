@@ -18,6 +18,7 @@ import (
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
 	storagev1 "github.com/webitel/im-gateway-service/gen/go/storage/v1"
+	threadv1 "github.com/webitel/im-gateway-service/gen/go/thread/v1"
 	"github.com/webitel/im-gateway-service/infra/auth"
 	storageclient "github.com/webitel/im-gateway-service/infra/client/storage"
 	"github.com/webitel/im-gateway-service/internal/service/dto"
@@ -47,19 +48,25 @@ const (
 	sniffSize    = 512
 )
 
+type FileAccessChecker interface {
+	CheckFileAccess(ctx context.Context, in *threadv1.CheckFileAccessRequest) (*threadv1.CheckFileAccessResponse, error)
+}
+
 type MediaService struct {
 	logger        *slog.Logger
 	storageClient *storageclient.Client
+	fileAccess    FileAccessChecker
 	chunkSize     int
 
 	mu       sync.Mutex
 	sessions map[string]*uploadSession
 }
 
-func NewMediaService(logger *slog.Logger, storageClient *storageclient.Client, chunkSize int) Media {
+func NewMediaService(logger *slog.Logger, storageClient *storageclient.Client, fileAccess FileAccessChecker, chunkSize int) Media {
 	return &MediaService{
 		logger:        logger,
 		storageClient: storageClient,
+		fileAccess:    fileAccess,
 		chunkSize:     chunkSize,
 		sessions:      make(map[string]*uploadSession),
 	}
@@ -72,6 +79,15 @@ func (s *MediaService) Download(ctx context.Context, req *dto.MediaDownloadReque
 	identity, ok := auth.GetIdentityFromContext(ctx)
 	if !ok {
 		return nil, auth.IdentityNotFoundErr
+	}
+
+	if _, err := s.fileAccess.CheckFileAccess(ctx, &threadv1.CheckFileAccessRequest{
+		FileId:     req.FileID,
+		DomainId:   int32(identity.GetDomainID()),
+		CallerId:   identity.GetContactID(),
+		SystemCall: identity.HasPermission(auth.PermissionIMReadAll),
+	}); err != nil {
+		return nil, err
 	}
 
 	streamCtx, cancel := context.WithCancel(ctx)
