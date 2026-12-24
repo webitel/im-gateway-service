@@ -304,6 +304,20 @@ func (c *MessageHistoryClient) GetRevisions(ctx context.Context, query *dto.GetM
 //
 // Returns:
 //   - error: any error encountered during shutdown
+func (c *MessageHistoryClient) CheckFileAccess(ctx context.Context, in *threadv1.CheckFileAccessRequest) (*threadv1.CheckFileAccessResponse, error) {
+	var resp *threadv1.CheckFileAccessResponse
+
+	err := c.rpc.Execute(ctx, func(mhc threadv1.MessageHistoryClient) error {
+		var err error
+
+		resp, err = mhc.CheckFileAccess(ctx, in)
+
+		return err
+	})
+
+	return resp, err
+}
+
 func (c *MessageHistoryClient) Close() error {
 	if c.rpc != nil {
 		return c.rpc.Close()

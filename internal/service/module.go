@@ -24,8 +24,8 @@ var Module = fx.Module(
 		),
 
 		fx.Annotate(
-			func(logger *slog.Logger, storageClient *storageclient.Client, cfg *config.Config) Media {
-				return NewMediaService(logger, storageClient, cfg.Service.UploadChunkSize)
+			func(logger *slog.Logger, storageClient *storageclient.Client, historyClient *imthread.MessageHistoryClient, cfg *config.Config) Media {
+				return NewMediaService(logger, storageClient, historyClient, cfg.Service.UploadChunkSize)
 			},
 			fx.As(new(Media)),
 		),
