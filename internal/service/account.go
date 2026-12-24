@@ -53,6 +53,7 @@ type Accounter interface {
 	Logout(ctx context.Context, headers metadata.MD) error
 	RegisterDevice(ctx context.Context, headers metadata.MD, request *dto.RegisterDeviceRequest) error
 	UnregisterDevice(ctx context.Context, headers metadata.MD, request *dto.UnregisterDeviceRequest) error
+	GetWebPushKey(ctx context.Context, headers metadata.MD) (*impb.GetWebPushKeyResponse, error)
 	GetAuthorizations(ctx context.Context, request *impb.AccountGetAuthorizationsRequest) (*impb.AccountGetAuthorizationsResponse, error)
 	LinkIdentity(ctx context.Context, request *dto.LinkIdentityRequest) (*dto.LinkIdentityResult, error)
 }
@@ -64,6 +65,7 @@ type accountAuthClient interface {
 	Logout(ctx context.Context, opts ...grpc.CallOption) error
 	RegisterDevice(ctx context.Context, in *dto.RegisterDeviceRequest, opts ...grpc.CallOption) error
 	UnregisterDevice(ctx context.Context, in *dto.UnregisterDeviceRequest, opts ...grpc.CallOption) error
+	GetWebPushKey(ctx context.Context, opts ...grpc.CallOption) (string, error)
 	GetAuthorizations(ctx context.Context, in *auth.GetAuthorizationRequest, opts ...grpc.CallOption) (*auth.AuthorizationList, error)
 	LinkIdentity(ctx context.Context, in *dto.LinkIdentityRequest, opts ...grpc.CallOption) (*dto.LinkIdentityResult, error)
 }
@@ -346,4 +348,19 @@ func (s *AccountService) UnregisterDevice(ctx context.Context, headers metadata.
 	outCtx := metadata.NewOutgoingContext(ctx, withForwardedUserAgent(headers))
 
 	return s.client.UnregisterDevice(outCtx, request)
+}
+
+func (s *AccountService) GetWebPushKey(ctx context.Context, headers metadata.MD) (*impb.GetWebPushKeyResponse, error) {
+	if headers == nil {
+		return nil, errors.New("headers required for get web push key")
+	}
+
+	outCtx := metadata.NewOutgoingContext(ctx, withForwardedUserAgent(headers))
+
+	key, err := s.client.GetWebPushKey(outCtx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &impb.GetWebPushKeyResponse{PublicKey: key}, nil
 }
