@@ -16,7 +16,7 @@ var _ Contacter = (*ContactService)(nil)
 type Contacter interface {
 	SearchContact(context.Context, *contactv1.SearchContactRequest) (*contactv1.ContactList, error)
 	CreateContact(context.Context, *contactv1.CreateContactRequest) (*contactv1.Contact, error)
-	Locate(ctx context.Context, in *contactv1.LocateContactRequest) (*contactv1.LocateContactResponse, error)
+	Locate(ctx context.Context, id string) (*contactv1.LocateContactResponse, error)
 }
 
 type contactBackend interface {
@@ -85,7 +85,7 @@ func (m *ContactService) CreateContact(ctx context.Context, in *contactv1.Create
 	return m.contactClient.CreateContact(ctx, in)
 }
 
-func (m *ContactService) Locate(ctx context.Context, in *contactv1.LocateContactRequest) (*contactv1.LocateContactResponse, error) {
+func (m *ContactService) Locate(ctx context.Context, id string) (*contactv1.LocateContactResponse, error) {
 	identity, ok := auth.GetIdentityFromContext(ctx)
 	if !ok {
 		return nil, auth.IdentityNotFoundErr
@@ -97,12 +97,15 @@ func (m *ContactService) Locate(ctx context.Context, in *contactv1.LocateContact
 	}
 
 	if policy.Restricted() {
-		if err := checkContactAllowed(policy, in.GetId()); err != nil {
+		if err := checkContactAllowed(policy, id); err != nil {
 			return nil, err
 		}
 	}
 
-	contact, err := m.contactClient.LocateContact(ctx, in)
+	contact, err := m.contactClient.LocateContact(ctx, &contactv1.LocateContactRequest{
+		Id:       id,
+		DomainId: identity.GetDomainID(),
+	})
 	if err != nil {
 		return nil, err
 	}

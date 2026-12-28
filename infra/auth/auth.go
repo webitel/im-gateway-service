@@ -50,7 +50,12 @@ func BinaryHeader(md metadata.MD, key string) string {
 	return strings.ToValidUTF8(vals[0], "\uFFFD")
 }
 
-const PermissionIMReadAll = "im_read_all"
+const (
+	PermissionIMReadAll = "im_read_all"
+	PermissionCreate    = "add"
+	PermissionDelete    = "delete"
+	PermissionUpdate    = "write"
+)
 
 type XWebitelType string
 
