@@ -106,21 +106,28 @@ func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 		// Own sentinel errors above name what the caller got wrong; anything
 		// else may come from another service and carry its internals (storage
 		// error JSON, backend hosts, bucket paths), so it gets a generic text.
-		httpCode, id = http.StatusInternalServerError, "api.internal"
-		detail = genericDetail(httpCode)
-
-		if st, ok := upstreamStatus(err); ok {
-			httpCode, id = statusToHTTP(st.Code())
-			detail = upstreamDetail(st, httpCode)
-
-			if rejection, ok := filePolicyRejection(st); ok {
-				httpCode, id, detail = rejection.httpCode, rejection.id, rejection.detail
-			}
-		}
+		httpCode, id, detail = upstreamError(err)
 	}
 
 	h.logError(r, httpCode, id, err)
 	renderError(w, httpCode, id, detail)
+}
+
+// upstreamError maps an error of another service to the HTTP status, error id
+// and detail of the media API.
+func upstreamError(err error) (httpCode int, id, detail string) {
+	st, ok := upstreamStatus(err)
+	if !ok {
+		return http.StatusInternalServerError, "api.internal", genericDetail(http.StatusInternalServerError)
+	}
+
+	if rejection, ok := filePolicyRejection(st); ok {
+		return rejection.httpCode, rejection.id, rejection.detail
+	}
+
+	httpCode, id = statusToHTTP(st.Code())
+
+	return httpCode, id, upstreamDetail(st, httpCode)
 }
 
 // upstreamStatus returns the status as the upstream service sent it:
