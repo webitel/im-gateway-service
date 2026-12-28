@@ -145,7 +145,7 @@ func (t *thread) Create(ctx context.Context, req *gtwthread.ThreadManagementCrea
 		return nil, err
 	}
 
-	response := convertToThread(session.GetIssuer(), internalResponse.GetThread(), contacts)
+	response := t.withChannel(ctx, session, internalResponse.GetThread(), contacts)
 
 	threadSubject := ""
 
@@ -505,11 +505,13 @@ func NewThread(logger *slog.Logger, threadClient *imthread.ThreadClient, contact
 	return o
 }
 
-// withChannel converts an internal thread and attaches the channel it came in through.
+// withChannel converts an internal thread and attaches the channel it came in through
+// and the message capabilities of its members.
 func (t *thread) withChannel(ctx context.Context, identity auth.Identifier, thr *threadv1.Thread, contacts map[string]*contactv1.Contact) *gtwthread.Thread {
 	converted := convertToThread(identity.GetIssuer(), thr, contacts)
 	if t.channels != nil {
 		converted.Channel = t.channels.Resolve(ctx, identity.GetDomainID(), thr, contacts)
+		t.channels.AttachCapabilities(ctx, identity.GetDomainID(), thr, contacts, converted)
 	}
 
 	return converted

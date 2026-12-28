@@ -37,6 +37,10 @@ type ThreadChannelResolver interface {
 	// Resolve returns the thread channel, or nil when it cannot be resolved
 	// (internal thread, missing members / contacts, lookup failure).
 	Resolve(ctx context.Context, domainID int64, thr *threadv1.Thread, contacts map[string]*contact.Contact) *gtwthread.ThreadChannel
+	// AttachCapabilities sets the message capabilities of every member contact
+	// of dst, the gateway form of thr. Contacts whose channel cannot be
+	// resolved are left without them.
+	AttachCapabilities(ctx context.Context, domainID int64, thr *threadv1.Thread, contacts map[string]*contact.Contact, dst *gtwthread.Thread)
 }
 
 // GateGetter is the slice of the im-providers gate client the resolver needs.
@@ -69,21 +73,70 @@ func (s *ThreadChannelService) Resolve(ctx context.Context, domainID int64, thr 
 
 	switch {
 	case src.gateID != "":
-		ch := s.cache.get(ctx, "gate:"+cacheKey(domainID, src.gateID), func(ctx context.Context) (*gtwthread.ThreadChannel, error) {
-			return s.gateChannel(ctx, domainID, src.gateID)
-		})
-
-		return withSourceName(ch, thr.GetSource())
+		return withSourceName(s.gate(ctx, domainID, src.gateID).threadChannel(), thr.GetSource())
 	case src.appID != "":
-		return s.cache.get(ctx, "app:"+cacheKey(domainID, src.appID), func(ctx context.Context) (*gtwthread.ThreadChannel, error) {
+		return s.cache.get(ctx, "app:"+cacheKey(domainID, src.appID), func(ctx context.Context) (*resolvedChannel, error) {
 			return s.appChannel(ctx, domainID, src.appID)
-		})
+		}).threadChannel()
 	default:
 		return nil
 	}
 }
 
-func (s *ThreadChannelService) gateChannel(ctx context.Context, domainID int64, gateID string) (*gtwthread.ThreadChannel, error) {
+func (s *ThreadChannelService) AttachCapabilities(ctx context.Context, domainID int64, thr *threadv1.Thread, contacts map[string]*contact.Contact, dst *gtwthread.Thread) {
+	gates := make(map[string]string, len(thr.GetMembers()))
+
+	for _, m := range thr.GetMembers() {
+		if c := contacts[m.GetContactId()]; c != nil {
+			gates[m.GetId()] = memberGateID(thr, m, c)
+		}
+	}
+
+	for _, m := range dst.GetMembers() {
+		gateID, ok := gates[m.GetId()]
+		if !ok {
+			continue
+		}
+
+		if gateID == "" {
+			m.Contact.Capabilities = nativeMessageCapabilities()
+
+			continue
+		}
+
+		m.Contact.Capabilities = s.gate(ctx, domainID, gateID).messageCapabilities()
+	}
+}
+
+// memberGateID returns the gate the member reads the thread through, or "" when
+// the member reads it in Webitel itself. Operators and bots always do, even if
+// their row carries the thread's gate. An external member whose own row lost the
+// gate is served by the gate of the thread, as im-thread delivers to it.
+func memberGateID(thr *threadv1.Thread, m *threadv1.ThreadMember, c *contact.Contact) string {
+	if m.GetIsBot() || c.GetIsBot() || c.GetIssId() == WebitelIssuer {
+		return ""
+	}
+
+	if m.GetVia() != "" {
+		return m.GetVia()
+	}
+
+	return channelSourceOf(thr, nil).gateID
+}
+
+// nativeMessageCapabilities are the operations of clients that read the thread
+// through the Webitel API: they receive replies, edits and deletions as is.
+func nativeMessageCapabilities() *gtwthread.MessageCapabilities {
+	return &gtwthread.MessageCapabilities{Reply: true, Edit: true, Delete: true}
+}
+
+func (s *ThreadChannelService) gate(ctx context.Context, domainID int64, gateID string) *resolvedChannel {
+	return s.cache.get(ctx, "gate:"+cacheKey(domainID, gateID), func(ctx context.Context) (*resolvedChannel, error) {
+		return s.gateChannel(ctx, domainID, gateID)
+	})
+}
+
+func (s *ThreadChannelService) gateChannel(ctx context.Context, domainID int64, gateID string) (*resolvedChannel, error) {
 	res, err := s.gates.GetGate(ctx, &providerv1.GetGateRequest{Id: gateID, DomainId: domainID})
 	if err != nil {
 		s.logger.WarnContext(ctx, "THREAD_CHANNEL_GATE_LOOKUP_FAILED", slog.Int64("domain_id", domainID), slog.String("gate_id", gateID), slog.Any("err", err))
@@ -93,15 +146,22 @@ func (s *ThreadChannelService) gateChannel(ctx context.Context, domainID int64, 
 
 	gate := res.GetItem()
 
-	return &gtwthread.ThreadChannel{
-		Type:    gateChannelType(gate.GetType()),
-		Name:    gate.GetName(),
-		Address: gate.GetAddress(),
-		Id:      gate.GetId(),
+	return &resolvedChannel{
+		channel: &gtwthread.ThreadChannel{
+			Type:    gateChannelType(gate.GetType()),
+			Name:    gate.GetName(),
+			Address: gate.GetAddress(),
+			Id:      gate.GetId(),
+		},
+		capabilities: &gtwthread.MessageCapabilities{
+			Reply:  gate.GetCapabilities().GetReply(),
+			Edit:   gate.GetCapabilities().GetEdit(),
+			Delete: gate.GetCapabilities().GetDelete(),
+		},
 	}, nil
 }
 
-func (s *ThreadChannelService) appChannel(ctx context.Context, domainID int64, appID string) (*gtwthread.ThreadChannel, error) {
+func (s *ThreadChannelService) appChannel(ctx context.Context, domainID int64, appID string) (*resolvedChannel, error) {
 	res, err := s.apps.SearchApps(ctx, &adminv1.SearchAppRequest{
 		Dc:     domainID,
 		Id:     appID,
@@ -118,11 +178,11 @@ func (s *ThreadChannelService) appChannel(ctx context.Context, domainID int64, a
 			continue
 		}
 
-		return &gtwthread.ThreadChannel{
+		return &resolvedChannel{channel: &gtwthread.ThreadChannel{
 			Type: appChannelType(app.GetType()),
 			Name: app.GetName(),
 			Id:   app.GetId(),
-		}, nil
+		}}, nil
 	}
 
 	return nil, status.Error(codes.NotFound, "application not found")
@@ -219,11 +279,45 @@ func appChannelType(t adminv1.AppType) gtwthread.ThreadChannelType {
 	return gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_PORTAL
 }
 
+// resolvedChannel is a cached lookup result: the channel shown to the client and
+// the message operations it supports.
+type resolvedChannel struct {
+	channel      *gtwthread.ThreadChannel
+	capabilities *gtwthread.MessageCapabilities
+}
+
+func (r *resolvedChannel) clone() *resolvedChannel {
+	if r == nil {
+		return nil
+	}
+
+	return &resolvedChannel{
+		channel:      proto.CloneOf(r.channel),
+		capabilities: proto.CloneOf(r.capabilities),
+	}
+}
+
+func (r *resolvedChannel) threadChannel() *gtwthread.ThreadChannel {
+	if r == nil {
+		return nil
+	}
+
+	return r.channel
+}
+
+func (r *resolvedChannel) messageCapabilities() *gtwthread.MessageCapabilities {
+	if r == nil {
+		return nil
+	}
+
+	return r.capabilities
+}
+
 // channelCache memoizes channel lookups with separate TTLs for hits, stable
 // misses (not found) and transient failures, collapsing concurrent lookups of
 // the same key into one RPC.
 type channelCache struct {
-	hits     *expirable.LRU[string, *gtwthread.ThreadChannel]
+	hits     *expirable.LRU[string, *resolvedChannel]
 	notFound *expirable.LRU[string, struct{}]
 	failures *expirable.LRU[string, struct{}]
 	group    singleflight.Group
@@ -231,7 +325,7 @@ type channelCache struct {
 
 func newChannelCache() *channelCache {
 	return &channelCache{
-		hits:     expirable.NewLRU[string, *gtwthread.ThreadChannel](channelCacheSize, nil, channelCacheTTL),
+		hits:     expirable.NewLRU[string, *resolvedChannel](channelCacheSize, nil, channelCacheTTL),
 		notFound: expirable.NewLRU[string, struct{}](channelCacheSize, nil, channelNotFoundCacheTTL),
 		failures: expirable.NewLRU[string, struct{}](channelCacheSize, nil, channelFailureCacheTTL),
 	}
@@ -239,9 +333,9 @@ func newChannelCache() *channelCache {
 
 // get returns the cached channel for key or runs lookup. A failed lookup
 // yields nil. Each caller gets its own copy of the cached channel.
-func (c *channelCache) get(ctx context.Context, key string, lookup func(context.Context) (*gtwthread.ThreadChannel, error)) *gtwthread.ThreadChannel {
+func (c *channelCache) get(ctx context.Context, key string, lookup func(context.Context) (*resolvedChannel, error)) *resolvedChannel {
 	if ch, ok := c.hits.Get(key); ok {
-		return proto.CloneOf(ch)
+		return ch.clone()
 	}
 
 	if c.notFound.Contains(key) || c.failures.Contains(key) {
@@ -267,10 +361,10 @@ func (c *channelCache) get(ctx context.Context, key string, lookup func(context.
 		return ch, nil
 	})
 
-	ch, ok := v.(*gtwthread.ThreadChannel)
+	ch, ok := v.(*resolvedChannel)
 	if !ok {
 		return nil
 	}
 
-	return proto.CloneOf(ch)
+	return ch.clone()
 }
