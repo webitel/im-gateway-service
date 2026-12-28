@@ -750,6 +750,9 @@ func (f *fakeChannelResolver) Resolve(_ context.Context, _ int64, thr *threadv1.
 	return f.ch
 }
 
+func (f *fakeChannelResolver) AttachCapabilities(context.Context, int64, *threadv1.Thread, map[string]*contactv1.Contact, *gtwthread.Thread) {
+}
+
 func Test_thread_withChannel_leftItem(t *testing.T) {
 	gate := &gtwthread.ThreadChannel{
 		Id:   "gate-1",

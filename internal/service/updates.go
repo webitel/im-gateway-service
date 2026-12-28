@@ -31,11 +31,12 @@ type (
 		client    updatesClient
 		contacts  contactSearcher
 		appConfig AppConfigProvider
+		channels  ThreadChannelResolver
 	}
 )
 
-func NewUpdates(logger *slog.Logger, client *imthread.UpdatesClient, contactClient *imcontact.Client, appConfig AppConfigProvider) *updates {
-	return &updates{logger: logger, client: client, contacts: contactClient, appConfig: appConfig}
+func NewUpdates(logger *slog.Logger, client *imthread.UpdatesClient, contactClient *imcontact.Client, appConfig AppConfigProvider, channels ThreadChannelResolver) *updates {
+	return &updates{logger: logger, client: client, contacts: contactClient, appConfig: appConfig, channels: channels}
 }
 
 // GetUpdates returns every thread changed for the authenticated caller, with contacts
@@ -117,8 +118,14 @@ func (s *updates) enrich(ctx context.Context, readerIss string, domainID int32, 
 			}
 		}
 
-		if t.RawDialog != nil {
-			t.Dialog = convertToThread(readerIss, t.RawDialog, byID)
+		if t.RawDialog == nil {
+			continue
+		}
+
+		t.Dialog = convertToThread(readerIss, t.RawDialog, byID)
+
+		if s.channels != nil {
+			s.channels.AttachCapabilities(ctx, int64(domainID), t.RawDialog, byID, t.Dialog)
 		}
 	}
 
