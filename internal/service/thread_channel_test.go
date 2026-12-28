@@ -218,6 +218,48 @@ func TestThreadChannelService_App(t *testing.T) {
 	}
 }
 
+func portalThread() *threadv1.Thread {
+	return &threadv1.Thread{Members: []*threadv1.ThreadMember{{ContactId: "client"}}}
+}
+
+func portalContacts() map[string]*contact.Contact {
+	return map[string]*contact.Contact{"client": {Id: "client", IssId: "https://portal.example", AppId: "app-1"}}
+}
+
+func TestThreadChannelService_GateLookupFailureUsesStoredSource(t *testing.T) {
+	tests := []struct {
+		sourceType string
+		want       gtwthread.ThreadChannelType
+	}{
+		{"whatsapp", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_WHATSAPP},
+		{"facebook", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_FACEBOOK},
+		{"viber_bm", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_VIBER_BM},
+		{"custom", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_CUSTOM},
+		{"telegram_bot", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_TELEGRAM_BOT},
+		{"telegram_app", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_TELEGRAM_APP},
+		{"viber", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_VIBER},
+		{"instagram", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_INSTAGRAM},
+		{"", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_UNSPECIFIED},
+		{"something_new", gtwthread.ThreadChannelType_THREAD_CHANNEL_TYPE_UNSPECIFIED},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.sourceType, func(t *testing.T) {
+			gates := &fakeGates{fn: func(*providerv1.GetGateRequest) (*providerv1.GetGateResponse, error) {
+				return nil, status.Error(codes.DeadlineExceeded, "deadline exceeded")
+			}}
+			svc := NewThreadChannelService(gates, &fakeApps{}, discardLogger())
+
+			thr := &threadv1.Thread{Source: &threadv1.ThreadSource{Id: "gate-1", Name: "Shop", Type: tt.sourceType}}
+			got := svc.Resolve(context.Background(), 7, thr, nil)
+
+			if want := (&gtwthread.ThreadChannel{Id: "gate-1", Name: "Shop", Type: tt.want}); !proto.Equal(got, want) {
+				t.Errorf("Resolve() = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
 func TestThreadChannelService_CachesAndFailsSoft(t *testing.T) {
 	thr := &threadv1.Thread{Members: []*threadv1.ThreadMember{{ContactId: "c", Via: "gate-1"}}}
 
@@ -261,15 +303,16 @@ func TestThreadChannelService_CachesAndFailsSoft(t *testing.T) {
 		{"not found", status.Error(codes.NotFound, "gate not found")},
 		{"transient failure", errors.New("connection refused")},
 	} {
-		t.Run(tt.name+" yields no channel and is cached", func(t *testing.T) {
+		t.Run(tt.name+" yields the bare gate id and is cached", func(t *testing.T) {
 			gates := &fakeGates{fn: func(*providerv1.GetGateRequest) (*providerv1.GetGateResponse, error) {
 				return nil, tt.err
 			}}
 			svc := NewThreadChannelService(gates, &fakeApps{}, discardLogger())
 
 			for range 2 {
-				if got := svc.Resolve(context.Background(), 1, thr, nil); got != nil {
-					t.Errorf("Resolve() = %v, want nil", got)
+				got := svc.Resolve(context.Background(), 1, thr, nil)
+				if want := (&gtwthread.ThreadChannel{Id: "gate-1"}); !proto.Equal(got, want) {
+					t.Errorf("Resolve() = %v, want %v", got, want)
 				}
 			}
 
@@ -279,17 +322,33 @@ func TestThreadChannelService_CachesAndFailsSoft(t *testing.T) {
 		})
 	}
 
-	t.Run("app missing from the result", func(t *testing.T) {
+	t.Run("app missing from the result yields the bare app id", func(t *testing.T) {
 		apps := &fakeApps{fn: func(*adminv1.SearchAppRequest) (*adminv1.ApplicationList, error) {
 			return &adminv1.ApplicationList{}, nil
 		}}
 		svc := NewThreadChannelService(&fakeGates{}, apps, discardLogger())
 
-		thr := &threadv1.Thread{Members: []*threadv1.ThreadMember{{ContactId: "client"}}}
+		got := svc.Resolve(context.Background(), 1, portalThread(), portalContacts())
+		if want := (&gtwthread.ThreadChannel{Id: "app-1"}); !proto.Equal(got, want) {
+			t.Errorf("Resolve() = %v, want %v", got, want)
+		}
+	})
 
-		contacts := map[string]*contact.Contact{"client": {Id: "client", IssId: "https://portal.example", AppId: "app-1"}}
-		if got := svc.Resolve(context.Background(), 1, thr, contacts); got != nil {
-			t.Errorf("Resolve() = %v, want nil", got)
+	t.Run("app lookup failure yields the bare app id and is cached", func(t *testing.T) {
+		apps := &fakeApps{fn: func(*adminv1.SearchAppRequest) (*adminv1.ApplicationList, error) {
+			return nil, status.Error(codes.DeadlineExceeded, "deadline exceeded")
+		}}
+		svc := NewThreadChannelService(&fakeGates{}, apps, discardLogger())
+
+		for range 2 {
+			got := svc.Resolve(context.Background(), 1, portalThread(), portalContacts())
+			if want := (&gtwthread.ThreadChannel{Id: "app-1"}); !proto.Equal(got, want) {
+				t.Errorf("Resolve() = %v, want %v", got, want)
+			}
+		}
+
+		if apps.calls.Load() != 1 {
+			t.Errorf("SearchApps calls = %d, want 1", apps.calls.Load())
 		}
 	})
 
