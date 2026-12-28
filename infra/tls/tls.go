@@ -8,6 +8,8 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/webitel/webitel-go-kit/appconfig"
+	"github.com/webitel/webitel-go-kit/infra/transport/grpcclient"
+	"github.com/webitel/webitel-go-kit/infra/transport/grpcserver"
 
 	"github.com/webitel/im-gateway-service/config"
 )
@@ -18,35 +20,31 @@ var Module = fx.Module("tls",
 	))
 
 type Config struct {
-	Client *tls.Config
-	Server *tls.Config
+	Client grpcclient.TLS
+	Server grpcserver.TLS
 }
 
-func ProvideTLSConfig(cfg *config.Config) (*Config, error) {
-	var (
-		connConfig = cfg.Service.Connection
-		conf       = &Config{}
-		err        error
-	)
-
-	if !connConfig.VerifyCerts {
-		conf.Server = nil
-		conf.Client = nil
-
-		return conf, nil
+func ProvideTLSConfig(cfg *config.Config) *Config {
+	conn := cfg.Service.Connection
+	if !conn.VerifyCerts {
+		return &Config{}
 	}
 
-	conf.Server, err = Load(connConfig.TLS, tls.VerifyClientCertIfGiven)
-	if err != nil {
-		return nil, err
+	return &Config{
+		Client: grpcclient.TLS{
+			Enabled: conn.Client.Cert != "" && conn.Client.Key != "",
+			CA:      conn.Client.CA,
+			Cert:    conn.Client.Cert,
+			Key:     conn.Client.Key,
+		},
+		Server: grpcserver.TLS{
+			Enabled:    conn.Cert != "" && conn.Key != "",
+			CA:         conn.CA,
+			Cert:       conn.Cert,
+			Key:        conn.Key,
+			ClientAuth: grpcserver.ClientCertVerifyIfGiven,
+		},
 	}
-
-	conf.Client, err = Load(connConfig.Client, tls.RequireAndVerifyClientCert)
-	if err != nil {
-		return nil, err
-	}
-
-	return conf, nil
 }
 
 func Load(connConfig appconfig.TLS, authType tls.ClientAuthType) (*tls.Config, error) {

@@ -165,7 +165,7 @@ func TestFinalize_StorageResult(t *testing.T) {
 			t.Parallel()
 
 			sess := newUploadSession("a.txt")
-			if !sess.attachStream(dialFinishingStorage(t, tc.storage), func() {}, func() {}, "upload-1") {
+			if !sess.attachStream(dialFinishingStorage(t, tc.storage), func() {}, "upload-1") {
 				t.Fatal("attach stream")
 			}
 
@@ -249,7 +249,7 @@ func TestStreamChunks_StorageWriteFailureIsNotStored(t *testing.T) {
 	})
 
 	sess := newUploadSession("a.bin")
-	if !sess.attachStream(stream, func() {}, func() {}, "upload-1") {
+	if !sess.attachStream(stream, func() {}, "upload-1") {
 		t.Fatal("attach stream")
 	}
 
@@ -289,7 +289,7 @@ func TestFinalize_WriteFailureBeforeLastChunk(t *testing.T) {
 	t.Parallel()
 
 	sess := newUploadSession("a.bin")
-	if !sess.attachStream(eofStream{status: status.Error(codes.Internal, "write failed")}, func() {}, func() {}, "upload-1") {
+	if !sess.attachStream(eofStream{status: status.Error(codes.Internal, "write failed")}, func() {}, "upload-1") {
 		t.Fatal("attach stream")
 	}
 
@@ -309,7 +309,7 @@ func TestStreamChunks_BodyReadErrorIsMarked(t *testing.T) {
 	t.Parallel()
 
 	sess := newUploadSession("a.bin")
-	if !sess.attachStream(dialFinishingStorage(t, finishingStorage{}), func() {}, func() {}, "upload-1") {
+	if !sess.attachStream(dialFinishingStorage(t, finishingStorage{}), func() {}, "upload-1") {
 		t.Fatal("attach stream")
 	}
 

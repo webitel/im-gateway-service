@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 
 	providerv1 "github.com/webitel/im-gateway-service/gen/go/provider/v1"
 	webitel "github.com/webitel/im-gateway-service/infra/client"
@@ -19,7 +18,7 @@ const ServiceName = "im-providers-service"
 
 type FacebookClient struct {
 	logger *slog.Logger
-	rpc    *rpc.Client[providerv1.FacebookServiceClient]
+	rpc    *webitel.Client[providerv1.FacebookServiceClient]
 }
 
 func NewFacebookClient(logger *slog.Logger, dp discovery.DiscoveryProvider, tls *infratls.Config) (*FacebookClient, error) {

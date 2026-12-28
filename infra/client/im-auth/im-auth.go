@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 
 	authv1 "github.com/webitel/im-gateway-service/gen/go/auth/v1"
 	webitel "github.com/webitel/im-gateway-service/infra/client"
@@ -22,7 +21,7 @@ const ServiceName string = "im-account-service"
 
 type Client struct {
 	logger    *slog.Logger
-	rpc       *rpc.Client[authv1.AccountClient]
+	rpc       *webitel.Client[authv1.AccountClient]
 	inMapper  mapper.InMapper
 	outMapper mapper.OutMapper
 }

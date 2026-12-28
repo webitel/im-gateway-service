@@ -9,7 +9,6 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 
 	storagev1 "github.com/webitel/im-gateway-service/gen/go/storage/v1"
 	webitel "github.com/webitel/im-gateway-service/infra/client"
@@ -20,7 +19,7 @@ const ServiceName string = "storage"
 
 type Client struct {
 	logger *slog.Logger
-	rpc    *rpc.Client[storagev1.FileServiceClient]
+	rpc    *webitel.Client[storagev1.FileServiceClient]
 }
 
 func New(logger *slog.Logger, dp discovery.DiscoveryProvider, _ *infratls.Config) (*Client, error) {
@@ -36,23 +35,10 @@ func New(logger *slog.Logger, dp discovery.DiscoveryProvider, _ *infratls.Config
 	return &Client{logger: logger, rpc: c}, nil
 }
 
-// SafeUploadFile opens a bidirectional streaming upload. The caller must call the
-// returned release function when the stream is no longer needed to return the
-// underlying connection to the pool. The stream is bound to the provided context.
-func (c *Client) SafeUploadFile(ctx context.Context) (storagev1.FileService_SafeUploadFileClient, func(), error) {
-	api, release, err := c.rpc.GetAPI(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	stream, err := api.SafeUploadFile(ctx)
-	if err != nil {
-		_ = release()
-
-		return nil, nil, err
-	}
-
-	return stream, func() { _ = release() }, nil
+// SafeUploadFile opens a bidirectional streaming upload. The stream is
+// bound to the provided context.
+func (c *Client) SafeUploadFile(ctx context.Context) (storagev1.FileService_SafeUploadFileClient, error) {
+	return c.rpc.API().SafeUploadFile(ctx)
 }
 
 // DownloadFile initiates a server-streaming download. The returned stream must be consumed
@@ -72,11 +58,10 @@ func (c *Client) DownloadFile(ctx context.Context, req *storagev1.DownloadFileRe
 }
 
 func (c *Client) GetUploadInfo(ctx context.Context, uploadID string) (int64, error) {
-	stream, release, err := c.SafeUploadFile(ctx)
+	stream, err := c.SafeUploadFile(ctx)
 	if err != nil {
 		return 0, err
 	}
-	defer release()
 
 	if err = stream.Send(&storagev1.SafeUploadFileRequest{
 		Data: &storagev1.SafeUploadFileRequest_UploadId{UploadId: uploadID},

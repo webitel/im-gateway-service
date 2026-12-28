@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 
 	api "github.com/webitel/im-gateway-service/gen/go/gateway/v1"
 	threadv1 "github.com/webitel/im-gateway-service/gen/go/thread/v1"
@@ -20,7 +19,7 @@ import (
 // UpdatesClient calls im-thread-service Updates.
 type UpdatesClient struct {
 	logger *slog.Logger
-	rpc    *rpc.Client[threadv1.UpdatesClient]
+	rpc    *webitel.Client[threadv1.UpdatesClient]
 }
 
 func NewUpdatesClient(logger *slog.Logger, discovery discovery.DiscoveryProvider, tls *infratls.Config) (*UpdatesClient, error) {

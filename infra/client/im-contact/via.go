@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
 	"github.com/webitel/im-gateway-service/gen/go/contact/v1"
@@ -18,7 +17,7 @@ import (
 
 type ViaClient struct {
 	logger *slog.Logger
-	rpc    *rpc.Client[contact.ViasClient]
+	rpc    *webitel.Client[contact.ViasClient]
 }
 
 func NewViaClient(logger *slog.Logger, discovery discovery.DiscoveryProvider, tls *infratls.Config) (*ViaClient, error) {

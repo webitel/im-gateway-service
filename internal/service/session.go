@@ -31,9 +31,8 @@ type uploadSession struct {
 	writeLock sync.Mutex
 
 	// Stream-side fields. nil/false until attachStream is called.
-	stream    storagev1.FileService_SafeUploadFileClient
-	cancelFn  context.CancelFunc
-	releaseFn func()
+	stream   storagev1.FileService_SafeUploadFileClient
+	cancelFn context.CancelFunc
 
 	// storageUploadID is the upload ID assigned by the storage service, captured
 	// from the first SafeUploadFile Part response. Used to query storage for the
@@ -64,22 +63,20 @@ func newUploadSession(name string) *uploadSession {
 // starts its heartbeat. It returns false if the session was already terminated
 // (idle timeout or max TTL) while the stream was being opened: in that case
 // terminate() ran with no stream attached and will not run again (sync.Once),
-// so the stream is released here to avoid leaking the gRPC stream and
-// connection, and the caller must abort the upload.
-func (s *uploadSession) attachStream(stream storagev1.FileService_SafeUploadFileClient, cancelFn context.CancelFunc, releaseFn func(), storageUploadID string) bool {
+// so the stream is canceled here to avoid leaking it, and the caller must
+// abort the upload.
+func (s *uploadSession) attachStream(stream storagev1.FileService_SafeUploadFileClient, cancelFn context.CancelFunc, storageUploadID string) bool {
 	s.mu.Lock()
 	if s.inactive || s.stream != nil {
 		s.mu.Unlock()
 
 		cancelFn()
-		releaseFn()
 
 		return false
 	}
 
 	s.stream = stream
 	s.cancelFn = cancelFn
-	s.releaseFn = releaseFn
 	s.storageUploadID = storageUploadID
 	s.mu.Unlock()
 
@@ -149,14 +146,9 @@ func (s *uploadSession) terminate() {
 			s.cancelFn()
 		}
 
-		release := s.releaseFn
 		s.inactive = true
 		close(s.terminateChan)
 		s.mu.Unlock()
-
-		if release != nil {
-			release()
-		}
 	})
 }
 

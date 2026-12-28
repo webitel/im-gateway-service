@@ -109,7 +109,7 @@ func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 		httpCode, id = http.StatusInternalServerError, "api.internal"
 		detail = genericDetail(httpCode)
 
-		if st, ok := status.FromError(err); ok {
+		if st, ok := upstreamStatus(err); ok {
 			httpCode, id = statusToHTTP(st.Code())
 			detail = upstreamDetail(st, httpCode)
 
@@ -121,6 +121,17 @@ func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 
 	h.logError(r, httpCode, id, err)
 	renderError(w, httpCode, id, detail)
+}
+
+// upstreamStatus returns the status as the upstream service sent it:
+// status.FromError replaces its message with the text of the wrapping error.
+func upstreamStatus(err error) (*status.Status, bool) {
+	var upstream interface{ GRPCStatus() *status.Status }
+	if !errors.As(err, &upstream) {
+		return nil, false
+	}
+
+	return upstream.GRPCStatus(), true
 }
 
 // statusToHTTP maps a gRPC status from an upstream service to the HTTP status

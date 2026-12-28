@@ -16,6 +16,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	kiterrors "github.com/webitel/webitel-go-kit/pkg/errors"
+
 	"github.com/webitel/im-gateway-service/internal/service"
 )
 
@@ -182,6 +184,14 @@ func TestWriteError_UpstreamErrorsHideInternals(t *testing.T) {
 		{
 			name:       "storage antivirus block stays forbidden with its reason",
 			err:        status.Error(codes.PermissionDenied, `{"id":"file.malware","status":"Forbidden","detail":"Malicious software"}`),
+			wantCode:   http.StatusForbidden,
+			wantID:     "api.forbidden",
+			wantDetail: malwareDetail,
+		},
+		{
+			name: "antivirus block converted by the go-kit client",
+			err: kiterrors.FromStatus(status.New(codes.PermissionDenied,
+				`{"id":"file.malware","status":"Forbidden","detail":"Malicious software","code":403}`)),
 			wantCode:   http.StatusForbidden,
 			wantID:     "api.forbidden",
 			wantDetail: malwareDetail,

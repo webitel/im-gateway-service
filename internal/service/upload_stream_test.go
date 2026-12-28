@@ -94,7 +94,7 @@ func TestStreamChunks_StorageRejectionKeepsStatus(t *testing.T) {
 	stream := dialRejectingStorage(t)
 
 	sess := newUploadSession("a.bin")
-	if !sess.attachStream(stream, func() {}, func() {}, "upload-1") {
+	if !sess.attachStream(stream, func() {}, "upload-1") {
 		t.Fatal("attach stream")
 	}
 
@@ -132,7 +132,7 @@ func TestFinalize_StorageRejectionKeepsStatus(t *testing.T) {
 	}
 
 	sess := newUploadSession("a.bin")
-	if !sess.attachStream(stream, func() {}, func() {}, "upload-1") {
+	if !sess.attachStream(stream, func() {}, "upload-1") {
 		t.Fatal("attach stream")
 	}
 

@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 
 	adminv1 "github.com/webitel/im-gateway-service/gen/go/admin/v1"
 	webitel "github.com/webitel/im-gateway-service/infra/client"
@@ -17,7 +16,7 @@ import (
 
 type AdminClient struct {
 	logger *slog.Logger
-	rpc    *rpc.Client[adminv1.ApplicationsClient]
+	rpc    *webitel.Client[adminv1.ApplicationsClient]
 }
 
 // SearchApps implements the Applications service SearchApps method.

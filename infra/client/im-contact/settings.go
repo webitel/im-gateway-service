@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 
 	contactv1 "github.com/webitel/im-gateway-service/gen/go/contact/v1"
 	webitel "github.com/webitel/im-gateway-service/infra/client"
@@ -17,7 +16,7 @@ import (
 
 type ContactSettingsClient struct {
 	logger *slog.Logger
-	rpc    *rpc.Client[contactv1.ContactSettingsClient]
+	rpc    *webitel.Client[contactv1.ContactSettingsClient]
 }
 
 func NewPrivacyClient(logger *slog.Logger, discovery discovery.DiscoveryProvider, tls *infratls.Config) (*ContactSettingsClient, error) {

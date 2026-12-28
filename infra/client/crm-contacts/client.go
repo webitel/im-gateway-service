@@ -16,7 +16,6 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 
 	crmpb "github.com/webitel/im-gateway-service/gen/go/webitel/contacts"
 	webitel "github.com/webitel/im-gateway-service/infra/client"
@@ -41,7 +40,7 @@ var ErrNoCRMAccess = errors.New("caller has no access to crm contacts")
 
 type Client struct {
 	logger   *slog.Logger
-	contacts *rpc.Client[crmpb.ContactsClient]
+	contacts *webitel.Client[crmpb.ContactsClient]
 	// search runs one CRM contact search; it is the seam tests replace.
 	search func(ctx context.Context, req *crmpb.SearchContactsRequest) (*crmpb.ContactList, error)
 }
