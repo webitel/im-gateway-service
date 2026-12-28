@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/golang-lru/v2/expirable"
@@ -26,7 +27,7 @@ const (
 	channelFailureCacheTTL = 5 * time.Second
 	// [NOT_FOUND_CACHE_TTL] A deleted gate / app is a stable negative.
 	channelNotFoundCacheTTL = 5 * time.Minute
-	// [LOOKUP_TIMEOUT] Bounds the lookup so a slow backend only drops the channel, never the thread.
+	// [LOOKUP_TIMEOUT] Bounds the lookup so a slow backend only makes the channel partial, never drops the thread.
 	channelLookupTimeout = 500 * time.Millisecond
 	// [CACHE_SIZE] Distinct gates / apps across domains -- expected to be small.
 	channelCacheSize = 1024
@@ -34,8 +35,8 @@ const (
 
 // ThreadChannelResolver resolves the channel a thread came in through.
 type ThreadChannelResolver interface {
-	// Resolve returns the thread channel, or nil when it cannot be resolved
-	// (internal thread, missing members / contacts, lookup failure).
+	// Resolve returns nil only when the thread has no known channel source; a failed
+	// lookup yields a partial channel: the id plus what im-thread stores about the gate.
 	Resolve(ctx context.Context, domainID int64, thr *threadv1.Thread, contacts map[string]*contact.Contact) *gtwthread.ThreadChannel
 }
 
@@ -73,11 +74,21 @@ func (s *ThreadChannelService) Resolve(ctx context.Context, domainID int64, thr 
 			return s.gateChannel(ctx, domainID, src.gateID)
 		})
 
+		if ch == nil {
+			return storedGateChannel(src.gateID, thr.GetSource())
+		}
+
 		return withSourceName(ch, thr.GetSource())
 	case src.appID != "":
-		return s.cache.get(ctx, "app:"+cacheKey(domainID, src.appID), func(ctx context.Context) (*gtwthread.ThreadChannel, error) {
+		ch := s.cache.get(ctx, "app:"+cacheKey(domainID, src.appID), func(ctx context.Context) (*gtwthread.ThreadChannel, error) {
 			return s.appChannel(ctx, domainID, src.appID)
 		})
+		if ch == nil {
+			// Portal or widget is unknown without the application, so the type stays unspecified.
+			return &gtwthread.ThreadChannel{Id: src.appID}
+		}
+
+		return ch
 	default:
 		return nil
 	}
@@ -126,6 +137,11 @@ func (s *ThreadChannelService) appChannel(ctx context.Context, domainID int64, a
 	}
 
 	return nil, status.Error(codes.NotFound, "application not found")
+}
+
+// storedGateChannel builds the channel of a gate whose lookup failed.
+func storedGateChannel(gateID string, src *threadv1.ThreadSource) *gtwthread.ThreadChannel {
+	return &gtwthread.ThreadChannel{Id: gateID, Name: src.GetName(), Type: storedGateChannelType(src.GetType())}
 }
 
 // withSourceName shows the gate name im-thread stores for the thread, so the
@@ -208,6 +224,11 @@ var gateChannelTypes = map[providerv1.ProviderType]gtwthread.ThreadChannelType{
 
 func gateChannelType(t providerv1.ProviderType) gtwthread.ThreadChannelType {
 	return gateChannelTypes[t] // zero value: THREAD_CHANNEL_TYPE_UNSPECIFIED
+}
+
+// storedGateChannelType maps the provider type im-thread stores ("viber_bm"); unknown is unspecified.
+func storedGateChannelType(t string) gtwthread.ThreadChannelType {
+	return gateChannelType(providerv1.ProviderType(providerv1.ProviderType_value["PROVIDER_TYPE_"+strings.ToUpper(t)]))
 }
 
 func appChannelType(t adminv1.AppType) gtwthread.ThreadChannelType {
