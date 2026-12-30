@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 
 	providerv1 "github.com/webitel/im-gateway-service/gen/go/provider/v1"
 	webitel "github.com/webitel/im-gateway-service/infra/client"
@@ -17,7 +16,7 @@ import (
 
 type CustomClient struct {
 	logger *slog.Logger
-	rpc    *rpc.Client[providerv1.CustomServiceClient]
+	rpc    *webitel.Client[providerv1.CustomServiceClient]
 }
 
 func NewCustomClient(logger *slog.Logger, dp discovery.DiscoveryProvider, tls *infratls.Config) (*CustomClient, error) {

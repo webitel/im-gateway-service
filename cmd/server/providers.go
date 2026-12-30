@@ -18,6 +18,7 @@ import (
 	otelsdk "github.com/webitel/webitel-go-kit/infra/otel/sdk"
 	"github.com/webitel/webitel-go-kit/infra/profiler"
 	"github.com/webitel/webitel-go-kit/pkg/logger"
+	"github.com/webitel/webitel-go-kit/pkg/logging"
 
 	"github.com/webitel/im-gateway-service/config"
 	"github.com/webitel/im-gateway-service/internal/model"
@@ -120,6 +121,17 @@ func ProvideLogger(cfg *config.Config, lc fx.Lifecycle) (*slog.Logger, error) {
 	slog.SetDefault(logger)
 
 	return logger, nil
+}
+
+// ProvideTransportLogger takes the slog logger so that the OpenTelemetry
+// provider is configured first.
+func ProvideTransportLogger(cfg *config.Config, _ *slog.Logger) *logging.Logger {
+	level := logging.WithLevel(parseLevel(cfg.Log.Level))
+	if cfg.Log.Otel {
+		return logging.New(level)
+	}
+
+	return logging.Bootstrap(level)
 }
 
 func parseLevel(lvl string) slog.Level {

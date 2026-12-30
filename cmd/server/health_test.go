@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -13,44 +12,38 @@ import (
 	"go.uber.org/fx"
 
 	healthfx "github.com/webitel/webitel-go-kit/infra/health/fx"
+	"github.com/webitel/webitel-go-kit/infra/transport/grpcserver"
+	"github.com/webitel/webitel-go-kit/pkg/logging"
 
 	"github.com/webitel/im-gateway-service/config"
+	"github.com/webitel/im-gateway-service/infra/auth"
 	grpcsrv "github.com/webitel/im-gateway-service/infra/server/grpc"
 	httpsrv "github.com/webitel/im-gateway-service/infra/server/http"
+	"github.com/webitel/im-gateway-service/infra/tls"
 )
+
+type anyIdentity struct{}
+
+func (anyIdentity) SetIdentity(ctx context.Context) (context.Context, error) { return ctx, nil }
 
 func TestHealth_Lifecycle(t *testing.T) {
 	cfg := &config.Config{}
+	cfg.Service.Addr = freeAddr(t)
 	cfg.Service.HTTP.Addr = freeAddr(t)
-
-	grpcServer, err := grpcsrv.New("127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("new grpc server: %v", err)
-	}
 
 	app := fx.New(
 		fx.NopLogger,
-		fx.Supply(cfg, grpcServer, slog.New(slog.NewTextHandler(io.Discard, nil))),
+		fx.Supply(cfg, logging.Bootstrap(), slog.New(slog.NewTextHandler(io.Discard, nil))),
 		fx.Provide(
 			http.NewServeMux,
 			func(mux *http.ServeMux) http.Handler { return mux },
+			func() auth.Authorizer { return anyIdentity{} },
 		),
 		healthfx.Module(healthfx.Config{}),
 		httpsrv.Module,
-		fx.Invoke(func(lc fx.Lifecycle) {
-			lc.Append(fx.Hook{
-				OnStart: func(context.Context) error {
-					go func() {
-						if err := grpcServer.Listen(); err != nil && !errors.Is(err, net.ErrClosed) {
-							t.Errorf("grpc listen: %v", err)
-						}
-					}()
-
-					return nil
-				},
-				OnStop: func(context.Context) error { return grpcServer.Shutdown() },
-			})
-		}),
+		tls.Module,
+		grpcsrv.Module,
+		fx.Invoke(func(*grpcserver.Server) {}),
 		fx.Invoke(registerHealth),
 		healthfx.Shutdown(),
 	)

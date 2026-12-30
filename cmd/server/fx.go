@@ -24,6 +24,7 @@ func NewApp(cfg *config.Config) *fx.App {
 		fx.Provide(
 			func() *config.Config { return cfg },
 			ProvideLogger,
+			ProvideTransportLogger,
 			ProvideSD,
 			ProvideProfile,
 		),

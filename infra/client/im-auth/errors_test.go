@@ -12,24 +12,38 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
 
-	intrcp "github.com/webitel/webitel-go-kit/pkg/interceptors"
+	"github.com/webitel/webitel-go-kit/infra/transport/grpcserver/grpcservertest"
+	kiterrors "github.com/webitel/webitel-go-kit/pkg/errors"
+
+	gatewayv1 "github.com/webitel/im-gateway-service/gen/go/gateway/v1"
 )
 
-// renderThroughGoKit runs err through the go-kit error interceptor the gateway
-// server uses and returns what the frontend receives.
+type failingAccount struct {
+	gatewayv1.UnimplementedAccountServer
+
+	err error
+}
+
+func (a failingAccount) Token(context.Context, *gatewayv1.TokenRequest) (*gatewayv1.Authorization, error) {
+	return nil, a.err
+}
+
+// renderThroughGoKit returns err from a handler of the go-kit server the
+// gateway runs and gives back what the frontend receives.
 func renderThroughGoKit(t *testing.T, err error) (codes.Code, map[string]any) {
 	t.Helper()
 
-	_, out := intrcp.UnaryServerErrorInterceptor()(
-		context.Background(), nil,
-		&grpc.UnaryServerInfo{FullMethod: "/webitel.im.api.gateway.v1.Account/Token"},
-		func(context.Context, any) (any, error) { return nil, err },
-	)
+	conn := grpcservertest.New(t, func(s grpc.ServiceRegistrar) {
+		gatewayv1.RegisterAccountServer(s, failingAccount{err: err})
+	})
+
+	out := conn.Invoke(t.Context(), gatewayv1.Account_Token_FullMethodName, &emptypb.Empty{}, &emptypb.Empty{})
 
 	st, ok := status.FromError(out)
 	if !ok {
-		t.Fatalf("interceptor returned a non-status error: %v", out)
+		t.Fatalf("server returned a non-status error: %v", out)
 	}
 
 	var body map[string]any
@@ -117,8 +131,8 @@ func TestProcessTokenErrorServerStatuses(t *testing.T) {
 				t.Errorf("grpc code = %v, want Internal", code)
 			}
 
-			if body["detail"] != errTokenServerMessage {
-				t.Errorf("detail = %v, want %q", body["detail"], errTokenServerMessage)
+			if want := "internal error"; body["detail"] != want {
+				t.Errorf("detail = %v, want %q", body["detail"], want)
 			}
 
 			if strings.Contains(body["detail"].(string), "CAPTCHA") || strings.Contains(body["id"].(string), "captcha") {
@@ -145,5 +159,17 @@ func TestProcessTokenErrorLeavesOtherErrors(t *testing.T) {
 		if got := processTokenError(context.Background(), logger, err); got != err { //nolint:errorlint // identity is the point
 			t.Errorf("processTokenError(%v) = %v, want the same error", err, got)
 		}
+	}
+}
+
+func TestProcessTokenErrorConvertedByGoKitClient(t *testing.T) {
+	t.Parallel()
+
+	logger, _ := bufferLogger()
+	upstream := kiterrors.FromStatus(status.New(codes.Unauthenticated, "CAPTCHA_REQUIRED"))
+
+	code, body := renderThroughGoKit(t, processTokenError(context.Background(), logger, upstream))
+	if code != codes.Unauthenticated || body["detail"] != "api.auth.captcha_required" {
+		t.Errorf("got %v %v, want Unauthenticated api.auth.captcha_required", code, body)
 	}
 }

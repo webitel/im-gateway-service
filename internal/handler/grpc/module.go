@@ -3,9 +3,10 @@ package grpc
 import (
 	"go.uber.org/fx"
 
+	"github.com/webitel/webitel-go-kit/infra/transport/grpcserver"
+
 	impb "github.com/webitel/im-gateway-service/gen/go/gateway/v1"
 	providerv1 "github.com/webitel/im-gateway-service/gen/go/provider/v1"
-	grpcsrv "github.com/webitel/im-gateway-service/infra/server/grpc"
 )
 
 var Module = fx.Module("grpc",
@@ -68,92 +69,92 @@ var Module = fx.Module("grpc",
 )
 
 func RegisterMessageService(
-	server *grpcsrv.Server,
+	server *grpcserver.Server,
 	service *MessageService,
 ) {
-	impb.RegisterMessageServer(server.Server, service)
+	impb.RegisterMessageServer(server, service)
 }
 
-func RegisterHistoryMessageService(server *grpcsrv.Server, service *MessageHistoryService) {
+func RegisterHistoryMessageService(server *grpcserver.Server, service *MessageHistoryService) {
 	impb.RegisterMessageHistoryServer(server, service)
 }
 
-func RegisterUpdatesService(server *grpcsrv.Server, service *UpdatesService) {
+func RegisterUpdatesService(server *grpcserver.Server, service *UpdatesService) {
 	impb.RegisterUpdatesServer(server, service)
 }
 
-func RegisterContactService(server *grpcsrv.Server, service *ContactService) {
+func RegisterContactService(server *grpcserver.Server, service *ContactService) {
 	impb.RegisterContactsServer(server, service)
 }
 
-func RegisterBotService(server *grpcsrv.Server, service *BotService) {
+func RegisterBotService(server *grpcserver.Server, service *BotService) {
 	impb.RegisterBotsServer(server, service)
 }
 
-func RegisterAccountService(server *grpcsrv.Server, service *AccountService) {
+func RegisterAccountService(server *grpcserver.Server, service *AccountService) {
 	impb.RegisterAccountServer(server, service)
 }
 
-func RegisterThreadService(server *grpcsrv.Server, service *ThreadService) {
+func RegisterThreadService(server *grpcserver.Server, service *ThreadService) {
 	impb.RegisterThreadManagementServer(server, service)
 }
 
-func RegisterThreadPermissionService(server *grpcsrv.Server, service *ThreadPermissionServer) {
+func RegisterThreadPermissionService(server *grpcserver.Server, service *ThreadPermissionServer) {
 	impb.RegisterThreadPermissionServer(server, service)
 }
 
-func RegisterThreadTagService(server *grpcsrv.Server, service *ThreadTagServer) {
+func RegisterThreadTagService(server *grpcserver.Server, service *ThreadTagServer) {
 	impb.RegisterThreadTagManagementServer(server, service)
 }
 
-func RegisterThreadPreviewService(server *grpcsrv.Server, service *ThreadPreviewServer) {
+func RegisterThreadPreviewService(server *grpcserver.Server, service *ThreadPreviewServer) {
 	impb.RegisterThreadPreviewServiceServer(server, service)
 }
 
-func RegisterConversationService(server *grpcsrv.Server, service *ConversationServer) {
+func RegisterConversationService(server *grpcserver.Server, service *ConversationServer) {
 	impb.RegisterConversationServiceServer(server, service)
 }
 
-func RegisterContactSettingsServer(server *grpcsrv.Server, service *ContactSettingsServer) {
+func RegisterContactSettingsServer(server *grpcserver.Server, service *ContactSettingsServer) {
 	impb.RegisterContactSettingsManagementServer(server, service)
 }
 
-func RegisterViaServer(server *grpcsrv.Server, service *ViaServer) {
+func RegisterViaServer(server *grpcserver.Server, service *ViaServer) {
 	impb.RegisterViasServiceServer(server, service)
 }
 
-func RegisterFacebookServiceHandler(server *grpcsrv.Server, h *FacebookServiceHandler) {
-	providerv1.RegisterFacebookServiceServer(server.Server, h)
+func RegisterFacebookServiceHandler(server *grpcserver.Server, h *FacebookServiceHandler) {
+	providerv1.RegisterFacebookServiceServer(server, h)
 }
 
-func RegisterInstagramServiceHandler(server *grpcsrv.Server, h *InstagramServiceHandler) {
-	providerv1.RegisterInstagramServiceServer(server.Server, h)
+func RegisterInstagramServiceHandler(server *grpcserver.Server, h *InstagramServiceHandler) {
+	providerv1.RegisterInstagramServiceServer(server, h)
 }
 
-func RegisterGateServiceHandler(server *grpcsrv.Server, h *GateServiceHandler) {
-	providerv1.RegisterGateServiceServer(server.Server, h)
+func RegisterGateServiceHandler(server *grpcserver.Server, h *GateServiceHandler) {
+	providerv1.RegisterGateServiceServer(server, h)
 }
 
-func RegisterWhatsAppServiceHandler(server *grpcsrv.Server, h *WhatsAppServiceHandler) {
-	providerv1.RegisterWhatsAppServiceServer(server.Server, h)
+func RegisterWhatsAppServiceHandler(server *grpcserver.Server, h *WhatsAppServiceHandler) {
+	providerv1.RegisterWhatsAppServiceServer(server, h)
 }
 
-func RegisterViberServiceHandler(server *grpcsrv.Server, h *ViberServiceHandler) {
-	providerv1.RegisterViberServiceServer(server.Server, h)
+func RegisterViberServiceHandler(server *grpcserver.Server, h *ViberServiceHandler) {
+	providerv1.RegisterViberServiceServer(server, h)
 }
 
-func RegisterViberBmServiceHandler(server *grpcsrv.Server, h *ViberBmServiceHandler) {
-	providerv1.RegisterViberBmServiceServer(server.Server, h)
+func RegisterViberBmServiceHandler(server *grpcserver.Server, h *ViberBmServiceHandler) {
+	providerv1.RegisterViberBmServiceServer(server, h)
 }
 
-func RegisterCustomServiceHandler(server *grpcsrv.Server, h *CustomServiceHandler) {
-	providerv1.RegisterCustomServiceServer(server.Server, h)
+func RegisterCustomServiceHandler(server *grpcserver.Server, h *CustomServiceHandler) {
+	providerv1.RegisterCustomServiceServer(server, h)
 }
 
-func RegisterMetaAppServiceHandler(server *grpcsrv.Server, h *MetaAppServiceHandler) {
-	providerv1.RegisterMetaAppServiceServer(server.Server, h)
+func RegisterMetaAppServiceHandler(server *grpcserver.Server, h *MetaAppServiceHandler) {
+	providerv1.RegisterMetaAppServiceServer(server, h)
 }
 
-func RegisterMetaOAuthServiceHandler(server *grpcsrv.Server, h *MetaOAuthServiceHandler) {
-	providerv1.RegisterMetaOAuthServiceServer(server.Server, h)
+func RegisterMetaOAuthServiceHandler(server *grpcserver.Server, h *MetaOAuthServiceHandler) {
+	providerv1.RegisterMetaOAuthServiceServer(server, h)
 }

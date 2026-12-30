@@ -371,7 +371,7 @@ func (s *MediaService) startStorageStream(ctx context.Context, sess *uploadSessi
 
 	streamCtx, cancelFn := context.WithCancel(context.Background())
 
-	stream, releaseFn, err := s.storageClient.SafeUploadFile(streamCtx)
+	stream, err := s.storageClient.SafeUploadFile(streamCtx)
 	if err != nil {
 		cancelFn()
 
@@ -394,7 +394,6 @@ func (s *MediaService) startStorageStream(ctx context.Context, sess *uploadSessi
 		err = uploadStreamErr(stream, err)
 
 		cancelFn()
-		releaseFn()
 
 		return err
 	}
@@ -402,7 +401,6 @@ func (s *MediaService) startStorageStream(ctx context.Context, sess *uploadSessi
 	msg, err := stream.Recv()
 	if err != nil {
 		cancelFn()
-		releaseFn()
 
 		return err
 	}
@@ -410,12 +408,11 @@ func (s *MediaService) startStorageStream(ctx context.Context, sess *uploadSessi
 	part := msg.GetPart()
 	if part == nil || part.GetUploadId() == "" {
 		cancelFn()
-		releaseFn()
 
 		return errors.New("storage: expected non-empty Part as first stream response")
 	}
 
-	if !sess.attachStream(stream, cancelFn, releaseFn, part.GetUploadId()) {
+	if !sess.attachStream(stream, cancelFn, part.GetUploadId()) {
 		log.Debug("start storage stream: session terminated before attach",
 			slog.String("storage_upload_id", part.GetUploadId()))
 

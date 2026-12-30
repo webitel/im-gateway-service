@@ -6,49 +6,53 @@ import (
 	"log/slog"
 	"time"
 
-	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
 
 	ds "github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
-	"github.com/webitel/webitel-go-kit/infra/transport/gRPC/resolver/discovery"
+	"github.com/webitel/webitel-go-kit/infra/transport/grpcclient"
 
 	infratls "github.com/webitel/im-gateway-service/infra/tls"
 )
 
-// New initializes a go-kit RPC client with embedded Circuit Breaker and Discovery
-func New[T any](_ *slog.Logger, dp ds.DiscoveryProvider, target string, tlsConf *infratls.Config, factory rpc.ClientFactory[T]) (*rpc.Client[T], error) {
-	tlsOpt := grpc.WithTransportCredentials(insecure.NewCredentials())
-	if tlsConf != nil && tlsConf.Client != nil {
-		tlsOpt = grpc.WithTransportCredentials(credentials.NewTLS(tlsConf.Client))
+const callTimeout = time.Minute
+
+type Client[T any] struct {
+	conn *grpc.ClientConn
+	api  T
+}
+
+// New dials a service found through discovery. A nil tlsConf means plaintext.
+func New[T any](_ *slog.Logger, dp ds.DiscoveryProvider, target string, tlsConf *infratls.Config, factory func(*grpc.ClientConn) T) (*Client[T], error) {
+	cfg := grpcclient.Config{Timeout: callTimeout}
+	if tlsConf != nil {
+		cfg.TLS = tlsConf.Client
 	}
 
-	options := []grpc.DialOption{
-		tlsOpt,
-		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
-		grpc.WithResolvers(discovery.NewBuilder(dp, discovery.WithInsecure(true))),
-	}
-
-	client, err := rpc.NewClient(
-		context.Background(),
-		factory,
-		rpc.WithTarget(fmt.Sprintf("discovery:///%s", target)),
-		rpc.WithDialOptions(options...),
-		rpc.WithRetry(rpc.DefaultRetryConfig()),
-		rpc.WithKeepalive(
-			keepalive.ClientParameters{
-				Time:                10 * time.Minute,
-				Timeout:             20 * time.Second,
-				PermitWithoutStream: false,
-			},
-		),
+	conn, err := grpcclient.Dial(fmt.Sprintf("discovery:///%s", target), cfg,
+		grpcclient.WithDiscovery(dp),
+		grpcclient.WithRetry(grpcclient.RetryPolicy{MaxAttempts: 1}),
+		grpcclient.WithKeepalive(keepalive.ClientParameters{
+			Time:                10 * time.Minute,
+			Timeout:             20 * time.Second,
+			PermitWithoutStream: false,
+		}),
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	return client, nil
+	return &Client[T]{conn: conn, api: factory(conn)}, nil
+}
+
+func (c *Client[T]) Execute(_ context.Context, fn func(T) error) error {
+	return fn(c.api)
+}
+
+func (c *Client[T]) API() T {
+	return c.api
+}
+
+func (c *Client[T]) Close() error {
+	return c.conn.Close()
 }

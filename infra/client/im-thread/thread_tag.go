@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery"
-	rpc "github.com/webitel/webitel-go-kit/infra/transport/gRPC"
 
 	threadv1 "github.com/webitel/im-gateway-service/gen/go/thread/v1"
 	webitel "github.com/webitel/im-gateway-service/infra/client"
@@ -18,7 +17,7 @@ import (
 type ThreadTagClient struct {
 	logger *slog.Logger
 	// [GENERIC_RPC] Underlying go-kit RPC client using the generated ThreadTagManagementClient stub
-	rpc *rpc.Client[threadv1.ThreadTagManagementClient]
+	rpc *webitel.Client[threadv1.ThreadTagManagementClient]
 }
 
 func NewThreadTagClient(logger *slog.Logger, discovery discovery.DiscoveryProvider, tls *infratls.Config) (*ThreadTagClient, error) {
