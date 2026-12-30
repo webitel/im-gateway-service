@@ -677,6 +677,7 @@ func newSearchLeftRequest(req *gtwthread.SearchLeftRequest, identity auth.Identi
 		Kinds:    gtwThreadKindToInternal(req.GetTypes()),
 		Ids:      req.GetIds(),
 		Q:        req.GetQ(),
+		QScope:   threadv1.ThreadSearchQueryScope(req.GetQScope()),
 		Size:     req.GetSize(),
 		Sort:     toInternalThreadSort(req.GetSort()),
 		Page:     req.GetPage(),

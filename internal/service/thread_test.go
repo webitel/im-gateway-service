@@ -671,6 +671,21 @@ func Test_newSearchLeftRequest(t *testing.T) {
 			req:  &gtwthread.SearchLeftRequest{},
 			want: &threadv1.SearchLeftRequest{MemberId: "agent-1", DomainId: 1},
 		},
+		{
+			name: "counterparts scope and name sort",
+			req: &gtwthread.SearchLeftRequest{
+				Q:      "john",
+				QScope: gtwthread.ThreadSearchQueryScope_THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS,
+				Sort:   "+name",
+			},
+			want: &threadv1.SearchLeftRequest{
+				MemberId: "agent-1",
+				DomainId: 1,
+				Q:        "john",
+				QScope:   threadv1.ThreadSearchQueryScope_THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS,
+				Sort:     "+counterpart_name",
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
