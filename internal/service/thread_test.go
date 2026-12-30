@@ -667,6 +667,11 @@ func Test_newSearchLeftRequest(t *testing.T) {
 			want: &threadv1.SearchLeftRequest{MemberId: "agent-1", DomainId: 1, Q: "john", Sort: "-duration"},
 		},
 		{
+			name: "plus in q decoded as a space is trimmed",
+			req:  &gtwthread.SearchLeftRequest{Q: " 380501234567"},
+			want: &threadv1.SearchLeftRequest{MemberId: "agent-1", DomainId: 1, Q: "380501234567"},
+		},
+		{
 			name: "nil fields and empty sort stay unset",
 			req:  &gtwthread.SearchLeftRequest{},
 			want: &threadv1.SearchLeftRequest{MemberId: "agent-1", DomainId: 1},
@@ -1029,6 +1034,25 @@ func Test_checkContactAllowed(t *testing.T) {
 				t.Fatalf("denial message %q differs from the uniform one", err.Error())
 			}
 		})
+	}
+}
+
+func Test_newSearchRequest_trimsQ(t *testing.T) {
+	tests := map[string]string{
+		"":              "",
+		" 380501234567": "380501234567",
+		"+380501234567": "+380501234567",
+		"john doe":      "john doe",
+	}
+	for in, want := range tests {
+		got, err := newSearchRequest(&gtwthread.ThreadSearchRequest{Q: in}, readCallerIdentity{contactID: "agent-1"}, false)
+		if err != nil {
+			t.Fatalf("newSearchRequest(%q) error = %v", in, err)
+		}
+
+		if got.GetQ() != want {
+			t.Errorf("newSearchRequest(%q).Q = %q, want %q", in, got.GetQ(), want)
+		}
 	}
 }
 
